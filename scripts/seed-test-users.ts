@@ -1,6 +1,14 @@
 import { createClient } from '@supabase/supabase-js'
 import dotenv from 'dotenv'
-dotenv.config({ path: '.env.production' })
+const localEnv = dotenv.config({ path: '.env.local', override: true })
+if (localEnv.error) {
+  throw new Error('Could not load .env.local for local test-user seeding.')
+}
+
+const localHostname = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname.replace(/^\[|\]$/g, '')
+if (!['localhost', '127.0.0.1', '::1'].includes(localHostname)) {
+  throw new Error('Test users can only be seeded into a local Supabase project.')
+}
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,

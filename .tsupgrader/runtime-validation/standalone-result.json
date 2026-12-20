@@ -1,0 +1,65 @@
+{
+  "planHash": "8a159417c468781b230a739ecaedf94ec519858557a4bfe094d0fc0854d170c3",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-10-31T23:05:37.2036383Z",
+  "retryCount": 2,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "database-tests",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm notice run study-meet@0.1.0 test:db\r\nnpm notice run tsx scripts/db_tests.ts\r\n\u25C7 injected env (3) from .env.local\r\n\r\n\u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557\r\n\u2551   StudyMeet \u2014 Database Test Suite       \u2551\r\n\u255A\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u255D\r\n\u2713 Course IDs loaded successfully\r\n\r\n  Signing in as all test users...\r\n  \u2713 All users authenticated\r\n\r\n  \u2713 Caps raised to 99 for test isolation\r\n\r\n\r\n  1 \u00B7 RLS \u2014 Gender \u0026 Course Visibility\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Male user cannot see women_only session\r\n    \u2713  PNS user cannot see women_only session\r\n    \u2713  PNS user cannot see men_only session\r\n    \u2713  Female user (enrolled in course) CAN see women_only session\r\n    \u2713  Male user (enrolled in course) CAN see men_only session\r\n    \u2713  User not enrolled in CSC263 cannot see its sessions (bob)\r\n    \u2713  User not enrolled in CSC263 cannot see its sessions (carol)\r\n    \u2713  User enrolled in CSC263 CAN see its sessions (dana)\r\n\r\n  2 \u00B7 Session Creation Triggers\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Valid session creates successfully\r\n    \u2713  Session title is stored\r\n    \u2713  Host auto-added to session_members (auto_add_host_to_members trigger)\r\n    \u2713  spots_remaining = spots_total \u2212 1 immediately after creation\r\n    \u2713  Missing session title rejected with a specific error\r\n    \u2713  Whitespace-only session title rejected with a specific error\r\n    \u2713  Past start time rejected (check_session_starts_in_future)\r\n    \u2713  Non-enrolled course rejected (check_course_enrollment)\r\n    \u2713  spots_total = 1 rejected (CHECK constraint)\r\n    \u2713  spots_total = 7 rejected (CHECK constraint)\r\n    \u2713  UTM booking without required fields rejected (check_booking_fields_required)\r\n    \u2713  UTM booking with all required fields accepted\r\n\r\n  2b \u00B7 Session Length Cap\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Admin can configure the session length cap\r\n    \u2713  A session exactly at the 5-hour cap is accepted\r\n    \u2713  A session longer than 5 hours is rejected with a specific error\r\n    \u2713  A 10 p.m. to 2 a.m. next-day session is accepted\r\n    \u2713  Updating a session beyond the cap is rejected\r\n    \u2713  Updating the start time beyond the cap is rejected\r\n    \u2713  A zero-duration session is rejected\r\n    \u2713  An end time before the start is rejected\r\n    \u2713  The admin setting cannot be zero\r\n    \u2713  The admin setting cannot be negative\r\n    \u2713  Admin can lower the session length cap\r\n    \u2713  The updated admin cap immediately governs session creation\r\n    \u2713  Original session length cap is restored\r\n\r\n  2c \u00B7 Session Booking Window\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Admin can configure the booking window\r\n    \u2713  A session inside the configured three-month window is accepted\r\n    \u2713  A session at the three-calendar-month boundary is accepted\r\n    \u2713  A session beyond the configured window is rejected with a specific error\r\n    \u2713  Updating a session beyond the booking window is rejected\r\n    \u2713  Zero-month setting is rejected\r\n    \u2713  Negative-month setting is rejected\r\n    \u2713  Null booking-window setting is rejected\r\n    \u2713  Admin can lower the booking window\r\n    \u2713  A session at the newly configured one-month boundary is accepted\r\n    \u2713  The updated booking window immediately governs new sessions\r\n    \u2713  Changing the booking window does not alter existing sessions\r\n    \u2713  Non-admin cannot change the booking-window setting\r\n    \u2713  Original booking window is restored\r\n\r\n  3 \u00B7 Host Cap (n_host_cap = 2)\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  1st hosted session accepted (under cap)\r\n    \u2713  2nd hosted session accepted (at cap)\r\n    \u2713  3rd hosted session rejected (enforce_host_cap_limit)\r\n\r\n  4 \u00B7 Schedule Overlap\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Base session created\r\n    \u2713  Overlapping session creation rejected\r\n    \u2713  Non-overlapping session creation accepted\r\n\r\n  5 \u00B7 join_session RPC \u2014 Eligibility \u0026 Capacity\r\n  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\r\n    \u2713  Eligible user joins open session\r\n    \u2713  spots_remaining = 0 after last spot taken\r\n    \u2713  Status becomes \u0027full\u0027 at capacity\r\n    \u2713  Duplicate join rejected\r\n    \u2713  Join rejected when session is full\r\n    \u2713  Female user rej\n\u2026[truncated]",
+        "durationMs": 3039
+      },
+      {
+        "name": "typescript-typecheck",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "npm notice run study-meet@0.1.0 npx\r\nnpm notice run tsc --noEmit\r\n",
+        "durationMs": 5082
+      }
+    ],
+    "executions": [
+      {
+        "source": "database-tests",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npm.CMD",
+        "args": [
+          "run",
+          "test:db"
+        ],
+        "cwd": "D:\\Web\\Projects\\study-meet",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "typescript-typecheck",
+        "resolvedExecutable": "C:\\Program Files\\nodejs\\npx.CMD",
+        "args": [
+          "tsc",
+          "--noEmit"
+        ],
+        "cwd": "D:\\Web\\Projects\\study-meet",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

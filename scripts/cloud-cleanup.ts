@@ -1,10 +1,10 @@
 import dotenv from 'dotenv'
 import { createClient } from '@supabase/supabase-js'
 
-dotenv.config({ path: '.env.cloud' })
+dotenv.config({ path: '.env.local' })
 
 const admin = createClient(
-  process.env.SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!,
   { auth: { autoRefreshToken: false, persistSession: false } }
 )
@@ -15,6 +15,7 @@ const TEST_EMAILS = [
   'carol.female@mail.utoronto.ca',
   'dana.female2@mail.utoronto.ca',
   'sam.prefernot@mail.utoronto.ca',
+  'm.elgamal@mail.utoronto.ca',
 ]
 
 async function cleanup() {

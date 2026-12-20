@@ -1,22 +1,30 @@
 /**
- * StudyMeet — Phase 2 Test Suite
+ * StudyMeet — Database Test Suite
  *
- * Covers every rule from PRD §6.2 (DB-only tests) and §6.2a (required
- * automated tests). Run this after every `db reset + seed:users`.
+ * Covers database rules across product phases: RLS, triggers, RPCs,
+ * constraints, and admin-configurable settings.
  *
  * Usage:
- *   npm run test:phase2
+ *   npm run test:db
  */
 
 import dotenv from "dotenv";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 // import { supabase } from "@/lib/supabase";
 
-dotenv.config({ path: ".env.production" });
+const localEnv = dotenv.config({ path: ".env.local", override: true });
+if (localEnv.error) {
+  throw new Error("Could not load .env.local for local Phase 2 tests.");
+}
 
 const LOCAL_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+const localHostname = new URL(LOCAL_URL).hostname.replace(/^\[|\]$/g, "");
+if (!["localhost", "127.0.0.1", "::1"].includes(localHostname)) {
+  throw new Error("Phase 2 tests only run against a local Supabase URL.");
+}
 
 if (!ANON_KEY || !SERVICE_KEY) {
   console.error(
@@ -33,7 +41,6 @@ const admin = createClient(LOCAL_URL, SERVICE_KEY, {
 
 
 /** Course IDs — loaded from the configured Supabase database. */
-let csc148: string;
 let csc207: string;
 let csc258: string;
 let csc263: string;
@@ -59,7 +66,6 @@ async function getCourseId(code: string): Promise<string> {
 
 async function initializeCourseIds(): Promise<void> {
   [
-    csc148,
     csc207,
     csc258,
     csc263,
@@ -67,7 +73,6 @@ async function initializeCourseIds(): Promise<void> {
     mat232,
     sta256,
   ] = await Promise.all([
-    getCourseId("CSC148H5"),
     getCourseId("CSC207H5"),
     getCourseId("CSC258H5"),
     getCourseId("CSC263H5"),
@@ -140,8 +145,12 @@ const createdSessionIds: string[] = [];
 async function makeSession(
   asUser: UserHandle,
   overrides: Record<string, unknown> = {},
-): Promise<{ data: Record<string, any> | null; error: any }> {
+): Promise<{
+  data: ({ id: string; starts_at: string } & Record<string, unknown>) | null;
+  error: { message: string } | null;
+}> {
   const base = {
+    title: "Test study session",
     host_id: asUser.userId,
     course_id: csc207,
     starts_at: future(24),
@@ -167,7 +176,7 @@ async function adminInsertSession(
 ): Promise<string | null> {
   const { data, error } = await admin
     .from("study_sessions")
-    .insert(fields)
+    .insert({ title: "Test study session", ...fields })
     .select("id")
     .single();
   if (error || !data) return null;
@@ -177,7 +186,11 @@ async function adminInsertSession(
 
 async function cleanup() {
   if (createdSessionIds.length > 0) {
-    await admin.from("study_sessions").delete().in("id", createdSessionIds);
+    const { error } = await admin
+      .from("study_sessions")
+      .delete()
+      .in("id", createdSessionIds);
+    assert(!error, "Test-created sessions are cleaned up", error?.message);
   }
 }
 
@@ -185,6 +198,28 @@ const future = (hrs: number) =>
   new Date(Date.now() + hrs * 3_600_000).toISOString();
 const past = (hrs: number) =>
   new Date(Date.now() - hrs * 3_600_000).toISOString();
+
+function addCalendarMonths(date: Date, months: number): Date {
+  const monthIndex = date.getUTCMonth() + months;
+  const year = date.getUTCFullYear() + Math.floor(monthIndex / 12);
+  const month = ((monthIndex % 12) + 12) % 12;
+  const day = Math.min(
+    date.getUTCDate(),
+    new Date(Date.UTC(year, month + 1, 0)).getUTCDate(),
+  );
+
+  return new Date(
+    Date.UTC(
+      year,
+      month,
+      day,
+      date.getUTCHours(),
+      date.getUTCMinutes(),
+      date.getUTCSeconds(),
+      date.getUTCMilliseconds(),
+    ),
+  );
+}
 
 // ─── Test groups ─────────────────────────────────────────────────────────────
 
@@ -199,9 +234,10 @@ async function testRLSVisibility(u: Record<string, UserHandle>) {
   section("1 · RLS — Gender & Course Visibility");
 
   // Set up reference sessions via admin so we don't burn through
-  // alice/carol's host cap during setup.
+  // carol/bob's host cap during setup. Hosts must be gender-eligible:
+  // enforce_host_gender_eligibility runs even for the service role.
   const womenId = await adminInsertSession({
-    host_id: u.alice.userId,
+    host_id: u.carol.userId,
     course_id: csc207,
     starts_at: future(100),
     ends_at: future(102),
@@ -234,6 +270,12 @@ async function testRLSVisibility(u: Record<string, UserHandle>) {
     gender_preference: "open_to_all",
     status: "upcoming",
   });
+
+  // Fail loudly if setup broke — otherwise the `if (id)` guards below would
+  // silently skip every visibility assertion and the suite would stay green.
+  assert(!!womenId, "Setup: women_only reference session created (female host)");
+  assert(!!menId, "Setup: men_only reference session created (male host)");
+  assert(!!csc263Id, "Setup: CSC263 reference session created");
 
   // Male user cannot see women_only
   if (womenId) {
@@ -321,7 +363,8 @@ async function testRLSVisibility(u: Record<string, UserHandle>) {
 
 /**
  * Group 2 — Session Creation Triggers
- * PRD §3.2, triggers: check_session_starts_in_future, check_course_enrollment,
+ * PRD §3.2, triggers: check_session_title_required,
+ * check_session_starts_in_future, check_course_enrollment,
  * check_booking_fields_required, auto_add_host_to_members
  */
 async function testSessionCreation(u: Record<string, UserHandle>) {
@@ -333,6 +376,7 @@ async function testSessionCreation(u: Record<string, UserHandle>) {
     ends_at: future(202),
   });
   assert(!validErr && !!valid, "Valid session creates successfully");
+  assert(valid?.title === "Test study session", "Session title is stored");
 
   if (valid) {
     const { data: membership } = await admin
@@ -354,6 +398,27 @@ async function testSessionCreation(u: Record<string, UserHandle>) {
     assert(
       session?.spots_remaining === session?.spots_total - 1,
       "spots_remaining = spots_total − 1 immediately after creation",
+    );
+
+    // Missing and blank titles are rejected at the database layer.
+    const { error: missingTitleErr } = await makeSession(u.bob, {
+      title: null,
+      starts_at: future(205),
+      ends_at: future(207),
+    });
+    assert(
+      !!missingTitleErr?.message.includes("Session title is required."),
+      "Missing session title rejected with a specific error",
+    );
+
+    const { error: blankTitleErr } = await makeSession(u.bob, {
+      title: "   ",
+      starts_at: future(208),
+      ends_at: future(210),
+    });
+    assert(
+      !!blankTitleErr?.message.includes("Session title is required."),
+      "Whitespace-only session title rejected with a specific error",
     );
   }
 
@@ -383,14 +448,6 @@ async function testSessionCreation(u: Record<string, UserHandle>) {
   });
   assert(!!tooFewErr, "spots_total = 1 rejected (CHECK constraint)");
 
-  // spots_total above maximum
-  const { error: tooManyErr } = await makeSession(u.bob, {
-    spots_total: 7,
-    starts_at: future(230),
-    ends_at: future(232),
-  });
-  assert(!!tooManyErr, "spots_total = 7 rejected (CHECK constraint)");
-
   // UTM booking checked but fields missing
   const { error: bookingErr } = await makeSession(u.bob, {
     utm_booking_included: true,
@@ -415,6 +472,551 @@ async function testSessionCreation(u: Record<string, UserHandle>) {
     ends_at: future(252),
   });
   assert(!validBookingErr, "UTM booking with all required fields accepted");
+}
+
+/**
+ * Group 2b — Admin-configurable session duration cap.
+ * The duration is elapsed time, so crossing midnight does not reset the cap.
+ */
+async function testSessionLengthCap(u: Record<string, UserHandle>) {
+  section("2b · Session Length Cap");
+
+  const { data: settings, error: settingsError } = await admin
+    .from("app_settings")
+    .select("n_session_length_cap")
+    .eq("id", 1)
+    .single();
+
+  if (settingsError || !settings) {
+    assert(false, "Session length setting is available", settingsError?.message);
+    return;
+  }
+
+  const originalCap = settings.n_session_length_cap;
+  const { error: setCapError } = await admin
+    .from("app_settings")
+    .update({ n_session_length_cap: 5 })
+    .eq("id", 1);
+  assert(!setCapError, "Admin can configure the session length cap");
+
+  if (setCapError) return;
+
+  try {
+    const exactStart = new Date(Date.now() + 270 * 3_600_000);
+    const exactEnd = new Date(exactStart.getTime() + 5 * 3_600_000);
+    const { data: exactLimit, error: exactLimitError } = await makeSession(
+      u.bob,
+      {
+        starts_at: exactStart.toISOString(),
+        ends_at: exactEnd.toISOString(),
+      },
+    );
+    assert(
+      !exactLimitError && !!exactLimit,
+      "A session exactly at the 5-hour cap is accepted",
+      exactLimitError?.message,
+    );
+
+    const overStart = new Date(Date.now() + 290 * 3_600_000);
+    const overEnd = new Date(overStart.getTime() + 5 * 3_600_000 + 60_000);
+    const { error: overLimitError } = await makeSession(u.bob, {
+      starts_at: overStart.toISOString(),
+      ends_at: overEnd.toISOString(),
+    });
+    assert(
+      !!overLimitError?.message.includes(
+        "Session duration cannot exceed 5 hours.",
+      ),
+      "A session longer than 5 hours is rejected with a specific error",
+      overLimitError?.message,
+    );
+
+    const overnightStart = new Date();
+    overnightStart.setUTCDate(overnightStart.getUTCDate() + 2);
+    overnightStart.setUTCHours(22, 0, 0, 0);
+    const overnightEnd = new Date(overnightStart.getTime() + 4 * 3_600_000);
+    const { data: overnightSession, error: overnightError } = await makeSession(
+      u.bob,
+      {
+        starts_at: overnightStart.toISOString(),
+        ends_at: overnightEnd.toISOString(),
+      },
+    );
+    assert(
+      !overnightError && !!overnightSession,
+      "A 10 p.m. to 2 a.m. next-day session is accepted",
+      overnightError?.message,
+    );
+
+    if (exactLimit) {
+      const { error: invalidUpdateError } = await u.bob.client
+        .from("study_sessions")
+        .update({ ends_at: overEnd.toISOString() })
+        .eq("id", exactLimit.id);
+      assert(
+        !!invalidUpdateError?.message.includes(
+          "Session duration cannot exceed 5 hours.",
+        ),
+        "Updating a session beyond the cap is rejected",
+        invalidUpdateError?.message,
+      );
+
+      const { error: invalidStartUpdateError } = await u.bob.client
+        .from("study_sessions")
+        .update({
+          starts_at: new Date(exactStart.getTime() - 60_000).toISOString(),
+        })
+        .eq("id", exactLimit.id);
+      assert(
+        !!invalidStartUpdateError?.message.includes(
+          "Session duration cannot exceed 5 hours.",
+        ),
+        "Updating the start time beyond the cap is rejected",
+        invalidStartUpdateError?.message,
+      );
+    }
+
+    const sameTime = future(310);
+    const { error: sameTimeError } = await makeSession(u.bob, {
+      starts_at: sameTime,
+      ends_at: sameTime,
+    });
+    assert(!!sameTimeError, "A zero-duration session is rejected");
+
+    const { error: reversedTimeError } = await makeSession(u.bob, {
+      starts_at: future(320),
+      ends_at: future(319),
+    });
+    assert(!!reversedTimeError, "An end time before the start is rejected");
+
+    const { error: invalidCapError } = await admin
+      .from("app_settings")
+      .update({ n_session_length_cap: 0 })
+      .eq("id", 1);
+    assert(
+      !!invalidCapError,
+      "The admin setting cannot be zero",
+    );
+
+    const { error: negativeCapError } = await admin
+      .from("app_settings")
+      .update({ n_session_length_cap: -1 })
+      .eq("id", 1);
+    assert(!!negativeCapError, "The admin setting cannot be negative");
+
+    const { error: lowerCapError } = await admin
+      .from("app_settings")
+      .update({ n_session_length_cap: 3 })
+      .eq("id", 1);
+    assert(!lowerCapError, "Admin can lower the session length cap");
+
+    if (!lowerCapError) {
+      const lowerCapStart = new Date(Date.now() + 330 * 3_600_000);
+      const lowerCapEnd = new Date(lowerCapStart.getTime() + 3 * 3_600_000 + 1);
+      const { error: lowerCapInsertError } = await makeSession(u.bob, {
+        starts_at: lowerCapStart.toISOString(),
+        ends_at: lowerCapEnd.toISOString(),
+      });
+      assert(
+        !!lowerCapInsertError?.message.includes(
+          "Session duration cannot exceed 3 hours.",
+        ),
+        "The updated admin cap immediately governs session creation",
+        lowerCapInsertError?.message,
+      );
+    }
+  } finally {
+    const { error: restoreError } = await admin
+      .from("app_settings")
+      .update({ n_session_length_cap: originalCap })
+      .eq("id", 1);
+    assert(!restoreError, "Original session length cap is restored");
+  }
+}
+
+/**
+ * Group 2c — Admin-configurable session booking window.
+ * The database compares starts_at to NOW() plus calendar months.
+ */
+async function testSessionBookingWindow(u: Record<string, UserHandle>) {
+  section("2c · Session Booking Window");
+
+  const { data: settings, error: settingsError } = await admin
+    .from("app_settings")
+    .select("n_session_booking_window_months")
+    .eq("id", 1)
+    .single();
+
+  if (settingsError || !settings) {
+    assert(
+      false,
+      "Session booking-window setting is available",
+      settingsError?.message,
+    );
+    return;
+  }
+
+  const originalWindow = settings.n_session_booking_window_months;
+  const { error: setWindowError, data: configuredWindow } = await u.alice.client
+    .from("app_settings")
+    .update({ n_session_booking_window_months: 3 })
+    .eq("id", 1)
+    .select("n_session_booking_window_months");
+  assert(
+    !setWindowError && configuredWindow?.[0]?.n_session_booking_window_months === 3,
+    "Admin can configure the booking window",
+    setWindowError?.message,
+  );
+
+  if (setWindowError) return;
+
+  try {
+    const withinWindow = addCalendarMonths(new Date(), 2);
+    const withinWindowEnd = new Date(withinWindow.getTime() + 60 * 60_000);
+    const { data: acceptedSession, error: acceptedError } = await makeSession(
+      u.bob,
+      {
+        starts_at: withinWindow.toISOString(),
+        ends_at: withinWindowEnd.toISOString(),
+      },
+    );
+    assert(
+      !acceptedError && !!acceptedSession,
+      "A session inside the configured three-month window is accepted",
+      acceptedError?.message,
+    );
+
+    const atWindowBoundary = addCalendarMonths(new Date(), 3);
+    const atWindowBoundaryEnd = new Date(
+      atWindowBoundary.getTime() + 60 * 60_000,
+    );
+    const { data: boundarySession, error: boundaryError } = await makeSession(
+      u.bob,
+      {
+        starts_at: atWindowBoundary.toISOString(),
+        ends_at: atWindowBoundaryEnd.toISOString(),
+      },
+    );
+    assert(
+      !boundaryError && !!boundarySession,
+      "A session at the three-calendar-month boundary is accepted",
+      boundaryError?.message,
+    );
+
+    const beyondWindow = new Date(atWindowBoundary.getTime() + 60_000);
+    const beyondWindowEnd = new Date(beyondWindow.getTime() + 60 * 60_000);
+    const { error: beyondWindowError } = await makeSession(u.carol, {
+      starts_at: beyondWindow.toISOString(),
+      ends_at: beyondWindowEnd.toISOString(),
+    });
+    assert(
+      !!beyondWindowError?.message.includes(
+        "Session start time is outside the configured 3 month booking window.",
+      ),
+      "A session beyond the configured window is rejected with a specific error",
+      beyondWindowError?.message,
+    );
+
+    if (acceptedSession) {
+      const { error: invalidUpdateError } = await u.bob.client
+        .from("study_sessions")
+        .update({
+          starts_at: beyondWindow.toISOString(),
+          ends_at: beyondWindowEnd.toISOString(),
+        })
+        .eq("id", acceptedSession.id);
+      assert(
+        !!invalidUpdateError?.message.includes(
+          "Session start time is outside the configured 3 month booking window.",
+        ),
+        "Updating a session beyond the booking window is rejected",
+        invalidUpdateError?.message,
+      );
+    }
+
+    const { error: invalidZeroWindowError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_booking_window_months: 0 })
+      .eq("id", 1);
+    assert(!!invalidZeroWindowError, "Zero-month setting is rejected");
+
+    const { error: invalidNegativeWindowError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_booking_window_months: -1 })
+      .eq("id", 1);
+    assert(!!invalidNegativeWindowError, "Negative-month setting is rejected");
+
+    const { error: invalidNullWindowError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_booking_window_months: null })
+      .eq("id", 1);
+    assert(!!invalidNullWindowError, "Null booking-window setting is rejected");
+
+    const { error: lowerWindowError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_booking_window_months: 1 })
+      .eq("id", 1);
+    assert(!lowerWindowError, "Admin can lower the booking window");
+
+    if (!lowerWindowError) {
+      const reducedWindowBoundary = addCalendarMonths(new Date(), 1);
+      const reducedWindowBoundaryEnd = new Date(
+        reducedWindowBoundary.getTime() + 60 * 60_000,
+      );
+      const { data: reducedBoundarySession, error: reducedBoundaryError } =
+        await makeSession(u.bob, {
+          starts_at: reducedWindowBoundary.toISOString(),
+          ends_at: reducedWindowBoundaryEnd.toISOString(),
+        });
+      assert(
+        !reducedBoundaryError && !!reducedBoundarySession,
+        "A session at the newly configured one-month boundary is accepted",
+        reducedBoundaryError?.message,
+      );
+
+      const outsideReducedWindow = new Date(
+        reducedWindowBoundary.getTime() + 60_000,
+      );
+      const outsideReducedWindowEnd = new Date(
+        outsideReducedWindow.getTime() + 60 * 60_000,
+      );
+      const { error: reducedWindowError } = await makeSession(u.carol, {
+        starts_at: outsideReducedWindow.toISOString(),
+        ends_at: outsideReducedWindowEnd.toISOString(),
+      });
+      assert(
+        !!reducedWindowError?.message.includes(
+          "Session start time is outside the configured 1 month booking window.",
+        ),
+        "The updated booking window immediately governs new sessions",
+        reducedWindowError?.message,
+      );
+    }
+
+    if (acceptedSession) {
+      const { data: existingSession, error: existingSessionError } = await admin
+        .from("study_sessions")
+        .select("starts_at")
+        .eq("id", acceptedSession.id)
+        .single();
+      assert(
+        !existingSessionError &&
+          Date.parse(existingSession?.starts_at ?? "") ===
+            Date.parse(acceptedSession.starts_at),
+        "Changing the booking window does not alter existing sessions",
+        existingSessionError?.message,
+      );
+    }
+
+    const { data: nonAdminBefore } = await admin
+      .from("app_settings")
+      .select("n_session_booking_window_months")
+      .eq("id", 1)
+      .single();
+    const { error: nonAdminUpdateError, data: nonAdminUpdate } = await u.bob.client
+      .from("app_settings")
+      .update({ n_session_booking_window_months: 12 })
+      .eq("id", 1)
+      .select("n_session_booking_window_months");
+    const { data: nonAdminAfter } = await admin
+      .from("app_settings")
+      .select("n_session_booking_window_months")
+      .eq("id", 1)
+      .single();
+    assert(
+      !!nonAdminBefore &&
+        !!nonAdminAfter &&
+        !nonAdminUpdateError &&
+        nonAdminUpdate?.length === 0 &&
+        nonAdminBefore.n_session_booking_window_months ===
+          nonAdminAfter?.n_session_booking_window_months,
+      "Non-admin cannot change the booking-window setting",
+      nonAdminUpdateError?.message,
+    );
+  } finally {
+    const { error: restoreError } = await admin
+      .from("app_settings")
+      .update({ n_session_booking_window_months: originalWindow })
+      .eq("id", 1);
+    assert(!restoreError, "Original booking window is restored");
+  }
+}
+
+/**
+ * Group 2d — Admin-configurable maximum spots per session.
+ */
+async function testSessionTotalSpotsCap(u: Record<string, UserHandle>) {
+  section("2d · Session Total Spots Cap");
+
+  const { data: settings, error: settingsError } = await admin
+    .from("app_settings")
+    .select("n_session_total_stops_cap")
+    .eq("id", 1)
+    .single();
+
+  if (settingsError || !settings) {
+    assert(
+      false,
+      "Session total-spots setting is available",
+      settingsError?.message,
+    );
+    return;
+  }
+
+  const originalCap = settings.n_session_total_stops_cap;
+  const { error: setCapError, data: configuredCap } = await u.alice.client
+    .from("app_settings")
+    .update({ n_session_total_stops_cap: 8 })
+    .eq("id", 1)
+    .select("n_session_total_stops_cap");
+  assert(
+    !setCapError && configuredCap?.[0]?.n_session_total_stops_cap === 8,
+    "Admin can configure the session total-spots cap",
+    setCapError?.message,
+  );
+
+  if (setCapError) return;
+
+  try {
+    if (configuredCap?.[0]?.n_session_total_stops_cap !== 8) return;
+
+    const { data: atCap, error: atCapError } = await makeSession(u.bob, {
+      spots_total: 8,
+      starts_at: future(560),
+      ends_at: future(562),
+    });
+    assert(
+      !atCapError && !!atCap,
+      "An eight-spot session is accepted at the configured cap",
+      atCapError?.message,
+    );
+
+    if (atCap) {
+      const { data: createdSession } = await admin
+        .from("study_sessions")
+        .select("spots_remaining")
+        .eq("id", atCap.id)
+        .single();
+      assert(
+        createdSession?.spots_remaining === 7,
+        "Eight-spot session starts with seven spots remaining after adding the host",
+      );
+
+      const { error: overCapUpdateError } = await u.bob.client
+        .from("study_sessions")
+        .update({ spots_total: 9 })
+        .eq("id", atCap.id);
+      assert(
+        !!overCapUpdateError?.message.includes(
+          "Session total spots cannot exceed 8.",
+        ),
+        "Updating a session above the configured cap is rejected",
+        overCapUpdateError?.message,
+      );
+    }
+
+    const { error: overCapError } = await makeSession(u.bob, {
+      spots_total: 9,
+      starts_at: future(570),
+      ends_at: future(572),
+    });
+    assert(
+      !!overCapError?.message.includes(
+        "Session total spots cannot exceed 8.",
+      ),
+      "A session above the configured cap is rejected",
+      overCapError?.message,
+    );
+
+    const { error: serviceRoleOverCapError } = await admin
+      .from("study_sessions")
+      .insert({
+        title: "Test study session",
+        host_id: u.bob.userId,
+        course_id: csc207,
+        starts_at: future(580),
+        ends_at: future(582),
+        location: "Library",
+        spots_total: 9,
+        gender_preference: "open_to_all",
+      });
+    assert(
+      !!serviceRoleOverCapError?.message.includes(
+        "Session total spots cannot exceed 8.",
+      ),
+      "Database trigger enforces the cap when RLS is bypassed",
+      serviceRoleOverCapError?.message,
+    );
+
+    const { error: tooLowError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_total_stops_cap: 1 })
+      .eq("id", 1);
+    assert(!!tooLowError, "Cap below the two-spot session minimum is rejected");
+
+    const { error: nullCapError } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_total_stops_cap: null })
+      .eq("id", 1);
+    assert(!!nullCapError, "Null session total-spots cap is rejected");
+
+    const { error: lowerCapError, data: lowerCap } = await u.alice.client
+      .from("app_settings")
+      .update({ n_session_total_stops_cap: 4 })
+      .eq("id", 1)
+      .select("n_session_total_stops_cap");
+    assert(
+      !lowerCapError && lowerCap?.[0]?.n_session_total_stops_cap === 4,
+      "Admin can lower the session total-spots cap",
+      lowerCapError?.message,
+    );
+
+    if (!lowerCapError && lowerCap?.[0]?.n_session_total_stops_cap === 4) {
+      const { error: reducedCapError } = await makeSession(u.bob, {
+        spots_total: 5,
+        starts_at: future(590),
+        ends_at: future(592),
+      });
+      assert(
+        !!reducedCapError?.message.includes(
+          "Session total spots cannot exceed 4.",
+        ),
+        "Lowering the cap immediately rejects sessions above the new value",
+        reducedCapError?.message,
+      );
+    }
+
+    const { data: capBeforeNonAdminUpdate } = await admin
+      .from("app_settings")
+      .select("n_session_total_stops_cap")
+      .eq("id", 1)
+      .single();
+    const { error: nonAdminUpdateError, data: nonAdminUpdate } =
+      await u.bob.client
+        .from("app_settings")
+        .update({ n_session_total_stops_cap: 4 })
+        .eq("id", 1)
+        .select("n_session_total_stops_cap");
+    const { data: capAfterNonAdminUpdate } = await admin
+      .from("app_settings")
+      .select("n_session_total_stops_cap")
+      .eq("id", 1)
+      .single();
+    assert(
+      capBeforeNonAdminUpdate?.n_session_total_stops_cap === 4 &&
+        capAfterNonAdminUpdate?.n_session_total_stops_cap === 4 &&
+        !nonAdminUpdateError &&
+        nonAdminUpdate?.length === 0,
+      "Non-admin cannot change the session total-spots cap",
+      nonAdminUpdateError?.message,
+    );
+  } finally {
+    const { error: restoreError } = await admin
+      .from("app_settings")
+      .update({ n_session_total_stops_cap: originalCap })
+      .eq("id", 1);
+    assert(!restoreError, "Original session total-spots cap is restored");
+  }
 }
 
 /**
@@ -535,13 +1137,24 @@ async function testJoinSession(u: Record<string, UserHandle>) {
     assert(!!fullErr, "Join rejected when session is full");
   }
 
-  // Bob creates a women_only session for CSC207.
-  const { data: womenSession } = await makeSession(u.bob, {
-    spots_total: 3,
-    gender_preference: "women_only",
-    starts_at: future(510),
-    ends_at: future(512),
-  });
+  // Carol (female) hosts a women_only session for CSC207. A male host is no
+  // longer allowed (enforce_host_gender_eligibility) — and before that rule
+  // existed, a male-hosted women_only row was hidden from its own host by RLS,
+  // so `.select()` returned null and this block was silently skipped.
+  const { data: womenSession, error: womenSessionErr } = await makeSession(
+    u.carol,
+    {
+      spots_total: 3,
+      gender_preference: "women_only",
+      starts_at: future(510),
+      ends_at: future(512),
+    },
+  );
+  assert(
+    !womenSessionErr && !!womenSession,
+    "Setup: female host creates women_only session",
+    womenSessionErr?.message,
+  );
   if (womenSession) {
     const { error: samErr } = await u.sam.client.rpc("join_session", {
       p_session_id: womenSession.id,
@@ -551,19 +1164,44 @@ async function testJoinSession(u: Record<string, UserHandle>) {
       "PNS user rejected from women_only session (join_session gender check)",
     );
 
-    const { error: carolOk } = await u.carol.client.rpc("join_session", {
-      p_session_id: womenSession.id,
-    });
-    assert(!carolOk, "Female user accepted into women_only session");
+    // Carol is the host and the only female enrolled in CSC207, so enroll
+    // dana temporarily to test a second female joining.
+    const { error: enrollErr } = await admin
+      .from("user_courses")
+      .insert({ user_id: u.dana.userId, course_id: csc207 });
+    assert(!enrollErr, "Setup: dana temporarily enrolled in CSC207", enrollErr?.message);
+    try {
+      const { error: danaJoinErr } = await u.dana.client.rpc("join_session", {
+        p_session_id: womenSession.id,
+      });
+      assert(
+        !danaJoinErr,
+        "Female user accepted into women_only session",
+        danaJoinErr?.message,
+      );
+    } finally {
+      // Unenroll (fires handle_course_unenrollment, removing her from the
+      // session) so later groups still see dana as not enrolled in CSC207.
+      await admin
+        .from("user_courses")
+        .delete()
+        .eq("user_id", u.dana.userId)
+        .eq("course_id", csc207);
+    }
   }
 
   // Bob creates a men_only session for CSC207.
-  const { data: menSession } = await makeSession(u.bob, {
+  const { data: menSession, error: menSessionErr } = await makeSession(u.bob, {
     spots_total: 3,
     gender_preference: "men_only",
     starts_at: future(520),
     ends_at: future(522),
   });
+  assert(
+    !menSessionErr && !!menSession,
+    "Setup: male host creates men_only session",
+    menSessionErr?.message,
+  );
   if (menSession) {
     const { error: carolErr } = await u.carol.client.rpc("join_session", {
       p_session_id: menSession.id,
@@ -637,11 +1275,15 @@ async function testConcurrentJoins(u: Record<string, UserHandle>) {
       u.sam.client.rpc("join_session", { p_session_id: raceSession.id }),
     ]);
 
-    const successes = [r1, r2].filter(
-      (r) => r.status === "fulfilled" && !(r as any).value?.error,
+    const results = [r1, r2];
+    const successes = results.filter(
+      (result) =>
+        result.status === "fulfilled" && result.value.error === null,
     );
-    const rejections = [r1, r2].filter(
-      (r) => r.status === "rejected" || (r as any).value?.error,
+    const rejections = results.filter(
+      (result) =>
+        result.status === "rejected" ||
+        (result.status === "fulfilled" && result.value.error !== null),
     );
 
     assert(
@@ -892,6 +1534,26 @@ async function testSuspension(u: Record<string, UserHandle>) {
   assert(
     carolUser?.is_suspended === true,
     "handle_new_suspension sets is_suspended = true",
+  );
+
+  // The suspended user cannot lift their own suspension by writing to their
+  // users row (column-level UPDATE grant excludes is_suspended/suspended_until).
+  const { error: selfUnsuspendErr } = await u.carol.client
+    .from("users")
+    .update({ is_suspended: false, suspended_until: null })
+    .eq("id", u.carol.userId);
+  const { data: carolStillSuspended } = await admin
+    .from("users")
+    .select("is_suspended")
+    .eq("id", u.carol.userId)
+    .single();
+  assert(
+    selfUnsuspendErr?.code === "42501" &&
+      carolStillSuspended?.is_suspended === true,
+    "Suspended user cannot clear their own is_suspended",
+    selfUnsuspendErr
+      ? `is_suspended now ${carolStillSuspended?.is_suspended}`
+      : "update was accepted",
   );
 
   // Carol should have been removed from her active session.
@@ -1300,11 +1962,343 @@ async function testCourseLimits(u: Record<string, UserHandle>) {
     .in("course_id", extraCourses);
 }
 
+/**
+ * Group 13 — Host Gender Eligibility & Immutable Gender Preference
+ * PRD §3.7 — enforce_host_gender_eligibility (BEFORE INSERT) and
+ * prevent_gender_preference_change (BEFORE UPDATE OF gender_preference),
+ * migration 20261219120000.
+ */
+async function testHostGenderEligibility(u: Record<string, UserHandle>) {
+  section("13 · Host Gender Eligibility & Immutable Gender Preference");
+
+  // Earlier groups (10 · Admin Access) leave n_host_cap at 2. Raise the caps
+  // so the cap triggers don't reject inserts before the gender trigger is
+  // reached, then restore whatever was there.
+  const { data: originalCaps } = await admin
+    .from("app_settings")
+    .select("n_host_cap, n_total_cap")
+    .eq("id", 1)
+    .single();
+  assert(!!originalCaps, "Setup: read host/total caps");
+  if (!originalCaps) return;
+
+  await admin
+    .from("app_settings")
+    .update({ n_host_cap: 99, n_total_cap: 99 })
+    .eq("id", 1);
+  try {
+    await runHostGenderEligibility(u);
+  } finally {
+    await admin.from("app_settings").update(originalCaps).eq("id", 1);
+  }
+}
+
+async function runHostGenderEligibility(u: Record<string, UserHandle>) {
+  const ELIGIBILITY_MSG = /can host a (wo)?men-only session/;
+
+  // ── Rejected at INSERT ──
+  // Each attempt uses a unique title so we can confirm via admin that no row
+  // was written. A rejected insert must leave nothing behind — not a row that
+  // RLS merely hides from its own host.
+  const rejectedCases: Array<[string, UserHandle, string]> = [
+    ["Male host cannot create a women_only session", u.bob, "women_only"],
+    ["Female host cannot create a men_only session", u.carol, "men_only"],
+    ["PNS host cannot create a women_only session", u.sam, "women_only"],
+    ["PNS host cannot create a men_only session", u.sam, "men_only"],
+  ];
+  let hour = 1000;
+  for (const [name, host, preference] of rejectedCases) {
+    const title = `gender-eligibility: ${name}`;
+    const { error } = await makeSession(host, {
+      title,
+      gender_preference: preference,
+      starts_at: future(hour),
+      ends_at: future(hour + 2),
+    });
+    hour += 10;
+    const { count } = await admin
+      .from("study_sessions")
+      .select("id", { count: "exact", head: true })
+      .eq("title", title);
+    assert(
+      !!error && ELIGIBILITY_MSG.test(error.message) && count === 0,
+      name,
+      !error
+        ? "insert was accepted"
+        : `error: "${error.message}", rows written: ${count}`,
+    );
+  }
+
+  // Triggers are not bypassed by the service role (unlike RLS).
+  const { error: adminMismatchErr } = await admin.from("study_sessions").insert({
+    title: "gender-eligibility: service role mismatch",
+    host_id: u.alice.userId, // alice is Male
+    course_id: csc207,
+    starts_at: future(1050),
+    ends_at: future(1052),
+    location: "Library",
+    spots_total: 3,
+    gender_preference: "women_only",
+  });
+  assert(
+    !!adminMismatchErr && ELIGIBILITY_MSG.test(adminMismatchErr.message),
+    "Service role cannot insert a male-hosted women_only session",
+    adminMismatchErr?.message ?? "insert was accepted",
+  );
+
+  // ── Accepted at INSERT ──
+  const carolWomen = await makeSession(u.carol, {
+    title: "gender-eligibility: female women_only",
+    gender_preference: "women_only",
+    starts_at: future(1100),
+    ends_at: future(1102),
+  });
+  assert(
+    !carolWomen.error && !!carolWomen.data,
+    "Female host can create a women_only session",
+    carolWomen.error?.message,
+  );
+
+  const bobMen = await makeSession(u.bob, {
+    title: "gender-eligibility: male men_only",
+    gender_preference: "men_only",
+    starts_at: future(1110),
+    ends_at: future(1112),
+  });
+  assert(
+    !bobMen.error && !!bobMen.data,
+    "Male host can create a men_only session",
+    bobMen.error?.message,
+  );
+
+  const samOpen = await makeSession(u.sam, {
+    title: "gender-eligibility: PNS open_to_all",
+    gender_preference: "open_to_all",
+    starts_at: future(1120),
+    ends_at: future(1122),
+  });
+  assert(
+    !samOpen.error && !!samOpen.data,
+    "PNS host can create an open_to_all session",
+    samOpen.error?.message,
+  );
+
+  // ── gender_preference is immutable after creation ──
+  const IMMUTABLE_MSG = /gender preference cannot be changed/;
+
+  async function storedPreference(sessionId: string) {
+    const { data } = await admin
+      .from("study_sessions")
+      .select("gender_preference, note")
+      .eq("id", sessionId)
+      .single();
+    return data;
+  }
+
+  if (carolWomen.data) {
+    const id = carolWomen.data.id;
+
+    const { error: narrowErr } = await u.carol.client
+      .from("study_sessions")
+      .update({ gender_preference: "open_to_all" })
+      .eq("id", id);
+    const afterNarrow = await storedPreference(id);
+    assert(
+      !!narrowErr &&
+        IMMUTABLE_MSG.test(narrowErr.message) &&
+        afterNarrow?.gender_preference === "women_only",
+      "Host cannot change women_only → open_to_all",
+      narrowErr?.message ?? "update was accepted",
+    );
+
+    // Including the column with its current value is fine (UPDATE OF fires,
+    // but OLD/NEW are equal) — the rest of the update goes through.
+    const { error: sameValueErr } = await u.carol.client
+      .from("study_sessions")
+      .update({ gender_preference: "women_only", note: "same-value update" })
+      .eq("id", id);
+    const afterSame = await storedPreference(id);
+    assert(
+      !sameValueErr && afterSame?.note === "same-value update",
+      "Update that repeats the current gender_preference is allowed",
+      sameValueErr?.message,
+    );
+
+    const { error: adminChangeErr } = await admin
+      .from("study_sessions")
+      .update({ gender_preference: "open_to_all" })
+      .eq("id", id);
+    const afterAdmin = await storedPreference(id);
+    assert(
+      !!adminChangeErr &&
+        IMMUTABLE_MSG.test(adminChangeErr.message) &&
+        afterAdmin?.gender_preference === "women_only",
+      "Service role cannot change gender_preference either",
+      adminChangeErr?.message ?? "update was accepted",
+    );
+  }
+
+  if (samOpen.data) {
+    const id = samOpen.data.id;
+    const { error: widenErr } = await u.sam.client
+      .from("study_sessions")
+      .update({ gender_preference: "men_only" })
+      .eq("id", id);
+    const afterWiden = await storedPreference(id);
+    assert(
+      !!widenErr &&
+        IMMUTABLE_MSG.test(widenErr.message) &&
+        afterWiden?.gender_preference === "open_to_all",
+      "Host cannot change open_to_all → men_only",
+      widenErr?.message ?? "update was accepted",
+    );
+  }
+}
+
+/**
+ * Group 14 — users / user_courses write lockdown
+ * Column-level UPDATE grant on users (first_name, last_name only), no direct
+ * INSERT/DELETE on users, no UPDATE on user_courses. Migration 20261219120000.
+ * Permission failures surface as Postgres error 42501.
+ */
+async function testUserWriteLockdown(u: Record<string, UserHandle>) {
+  section("14 · users / user_courses Write Lockdown");
+
+  async function bobRow() {
+    const { data } = await admin
+      .from("users")
+      .select("first_name, last_name, gender, email, is_admin, suspended_until")
+      .eq("id", u.bob.userId)
+      .single();
+    return data;
+  }
+
+  const original = await bobRow();
+  assert(!!original, "Setup: read bob's users row");
+  if (!original) return;
+
+  // ── Allowed: name ──
+  const { error: renameErr } = await u.bob.client
+    .from("users")
+    .update({ first_name: "Robert", last_name: "Renamed" })
+    .eq("id", u.bob.userId);
+  const renamed = await bobRow();
+  assert(
+    !renameErr &&
+      renamed?.first_name === "Robert" &&
+      renamed?.last_name === "Renamed",
+    "User can update their own first_name and last_name",
+    renameErr?.message,
+  );
+
+  // Restore through the user's own client (exercises the grant again).
+  const { error: restoreErr } = await u.bob.client
+    .from("users")
+    .update({ first_name: original.first_name, last_name: original.last_name })
+    .eq("id", u.bob.userId);
+  assert(!restoreErr, "User can rename back", restoreErr?.message);
+
+  // ── Rejected: protected columns ──
+  const protectedUpdates: Array<[string, Record<string, unknown>]> = [
+    ["gender", { gender: "Female" }],
+    ["email", { email: "someone.else@mail.utoronto.ca" }],
+    ["is_admin", { is_admin: true }],
+    ["suspended_until", { suspended_until: future(1) }],
+  ];
+  for (const [column, patch] of protectedUpdates) {
+    const { error } = await u.bob.client
+      .from("users")
+      .update(patch)
+      .eq("id", u.bob.userId);
+    const after = await bobRow();
+    const unchanged =
+      JSON.stringify(after?.[column as keyof typeof after]) ===
+      JSON.stringify(original[column as keyof typeof original]);
+    assert(
+      error?.code === "42501" && unchanged,
+      `User cannot update their own ${column}`,
+      error ? `${column} changed: ${!unchanged}` : "update was accepted",
+    );
+  }
+
+  // A mixed update is all-or-nothing: the allowed column isn't applied either.
+  const { error: mixedErr } = await u.bob.client
+    .from("users")
+    .update({ first_name: "Sneaky", gender: "Female" })
+    .eq("id", u.bob.userId);
+  const afterMixed = await bobRow();
+  assert(
+    mixedErr?.code === "42501" &&
+      afterMixed?.first_name === original.first_name &&
+      afterMixed?.gender === original.gender,
+    "Update mixing allowed + protected columns is rejected entirely",
+    mixedErr?.message ?? "update was accepted",
+  );
+
+  // No direct INSERT / DELETE on users.
+  const { error: insertErr } = await u.bob.client.from("users").insert({
+    id: crypto.randomUUID(),
+    email: "fake.user@mail.utoronto.ca",
+    first_name: "Fake",
+    last_name: "User",
+    gender: "Male",
+  });
+  assert(
+    insertErr?.code === "42501",
+    "User cannot INSERT into users directly",
+    insertErr?.message ?? "insert was accepted",
+  );
+
+  const { error: deleteErr } = await u.bob.client
+    .from("users")
+    .delete()
+    .eq("id", u.bob.userId);
+  const stillThere = await bobRow();
+  assert(
+    deleteErr?.code === "42501" && !!stillThere,
+    "User cannot DELETE their own users row directly",
+    deleteErr?.message ?? "delete was not rejected",
+  );
+
+  // ── user_courses: no in-place UPDATE, delete + insert still works ──
+  const { error: courseUpdateErr } = await u.carol.client
+    .from("user_courses")
+    .update({ course_id: sta256 })
+    .eq("user_id", u.carol.userId)
+    .eq("course_id", mat102);
+  const { data: carolCourses } = await admin
+    .from("user_courses")
+    .select("course_id")
+    .eq("user_id", u.carol.userId);
+  const carolCourseIds = (carolCourses ?? []).map((c) => c.course_id);
+  assert(
+    courseUpdateErr?.code === "42501" &&
+      carolCourseIds.includes(mat102) &&
+      !carolCourseIds.includes(sta256),
+    "User cannot UPDATE a user_courses row in place",
+    courseUpdateErr?.message ?? "update was accepted",
+  );
+
+  const { error: dropErr } = await u.carol.client
+    .from("user_courses")
+    .delete()
+    .eq("user_id", u.carol.userId)
+    .eq("course_id", mat102);
+  const { error: addErr } = await u.carol.client
+    .from("user_courses")
+    .insert({ user_id: u.carol.userId, course_id: mat102 });
+  assert(
+    !dropErr && !addErr,
+    "User can still drop and re-add a course (DELETE + INSERT)",
+    dropErr?.message ?? addErr?.message,
+  );
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
   console.log("\n╔══════════════════════════════════════════╗");
-  console.log("║   StudyMeet — Phase 2 Test Suite         ║");
+  console.log("║   StudyMeet — Database Test Suite       ║");
   console.log("╚══════════════════════════════════════════╝");
 
    try {
@@ -1312,6 +2306,20 @@ async function main() {
   } catch (error) {
     console.error("Failed to initialize course IDs:", error);
     process.exit(1);
+  }
+
+  const { data: originalSettings, error: settingsError } = await admin
+    .from("app_settings")
+    .select(
+      "n_host_cap, n_total_cap, chat_grace_period_days, n_session_length_cap, n_session_booking_window_months, n_session_total_stops_cap",
+    )
+    .eq("id", 1)
+    .single();
+
+  if (settingsError || !originalSettings) {
+    throw new Error(
+      `Could not snapshot database settings: ${settingsError?.message ?? "No app_settings row found"}`,
+    );
   }
 
   console.log("\n  Signing in as all test users...");
@@ -1333,8 +2341,9 @@ async function main() {
       .update({ n_host_cap: 99, n_total_cap: 99 })
       .eq("id", 1);
     console.log("  ✓ Caps raised to 99 for test isolation\n");
-  } catch (e: any) {
-    console.error(`\n  ✗ Could not sign in: ${e.message}`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`\n  ✗ Could not sign in: ${message}`);
     console.error(
       "  → Run `npx supabase db reset && npm run seed:users` first.\n",
     );
@@ -1344,6 +2353,9 @@ async function main() {
   try {
     await testRLSVisibility(u);
     await testSessionCreation(u);
+    await testSessionLengthCap(u);
+    await testSessionBookingWindow(u);
+    await testSessionTotalSpotsCap(u);
     await testHostCap(u);
     await testScheduleOverlap(u);
     await testJoinSession(u);
@@ -1354,15 +2366,18 @@ async function main() {
     await testAdminAccess(u);
     await testChatGracePeriod(u);
     await testCourseLimits(u);
+    await testHostGenderEligibility(u);
+    await testUserWriteLockdown(u);
   } finally {
-    await admin
+    const { error: settingsRestoreError } = await admin
       .from("app_settings")
-      .update({
-        n_host_cap: 2,
-        n_total_cap: 4,
-        chat_grace_period_days: 3,
-      })
+      .update(originalSettings)
       .eq("id", 1);
+    assert(
+      !settingsRestoreError,
+      "Original database settings are restored",
+      settingsRestoreError?.message,
+    );
 
     process.stdout.write("\n  Cleaning up test data...");
     await cleanup();
