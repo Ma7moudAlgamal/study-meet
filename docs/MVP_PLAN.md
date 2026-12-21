@@ -1,0 +1,347 @@
+# StudyMeet — MVP Plan (Dec 21, 2026 → Jan 8, 2027)
+
+**Ship date:** Thursday, January 8, 2027 — the day before winter term starts.
+**Feature freeze:** Tuesday, January 6, 2027.
+**Testing window:** January 9–30, 2027, with real UTM students.
+
+**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.3).
+Phase sequencing and hour estimates come from
+[StudyMeet-Solo-Dev-Roadmap.md](StudyMeet-Solo-Dev-Roadmap.md). The ordered task list is
+[TODO.md](TODO.md). This file is the schedule.
+
+---
+
+## 1. Budget and sanity check
+
+| | Hours |
+|---|---|
+| Dec 21 – Jan 8 inclusive | 19 days |
+| Focused hours per day | 5–6 (planning at 5.5) |
+| Gross available | **104.5 h** |
+| Less 2 buffer days (Dec 28, Jan 2) | −11 h |
+| **Net available** | **93.5 h** |
+| Named MUST-SHIP tasks | **88 h** |
+| Jan 5 catch-up day (unallocated) | 5.5 h |
+| **Slack beyond the 2 buffer days** | **0 h** |
+
+Read that last line honestly: after cuts #1–#3 the plan has **two buffer days and
+one catch-up day, and nothing else**. The estimates assume the database layer
+genuinely works as tested, which is the plan's main bet — but it is a
+well-supported bet (2,408 lines / 14 test groups of DB integration tests already
+pass).
+
+**If you fall more than one full day behind, cut in this order** rather than
+compressing days:
+
+1. `J2` My Sessions entirely → testers reach their sessions from the feed and
+   from the post-creation redirect (−2 h)
+2. `E3` feed loading/error states → ship the plain spinner only (−1.5 h)
+3. `K3` tablet/desktop breakpoint pass → mobile + desktop only (−2 h)
+4. `G1` session detail layout → drop the UTM booking block display (−1 h)
+
+Do **not** cut from: `B1` session expiry, `K1` AUTH-9, `L1` secret audit, `M2`
+the RLS matrix, or `N1`/`O1` QA. Those are the things that are expensive or
+dangerous to discover after 40 students are using the app.
+
+### Note on Dec 25 and Jan 1
+
+You said no days off, so both are scheduled as normal working days. They are the
+natural first candidates to swap with Dec 28 / Jan 2 if that changes — the work
+on both days (`E` feed UI, `K` AUTH-9 + mobile) moves without reordering
+anything else.
+
+---
+
+## 2. Who writes what
+
+**[ME] — you write it.** Anything where a mistake is a security hole or a
+silent data problem: auth and middleware, RLS, triggers and migrations, the
+`join_session` / leave / cancel paths, host-control logic, secret handling, and
+all verification. You should be the one who understands these well enough to
+debug them live during the testing window.
+
+**[AI] — Claude drafts it, you review.** UI components, styling, responsive
+passes, form boilerplate, type definitions, empty/loading/error states, test
+scaffolding, config.
+
+Roughly **62 h [ME] / 26 h [AI]** across the plan.
+
+---
+
+## 3. Day-by-day
+
+### Mon Dec 21 — Unblock the repo and the app shell (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| A1 — Delete the starter root page (contains a racial slur at `page.tsx:31`, committed to a public repo); replace with a redirect. Fix `layout.tsx` metadata. | 1 h | AI |
+| A2 — App shell + nav (Feed · My Sessions · New Session) | 2 h | AI |
+| A3 — Sign-out (does not exist anywhere today) | 1.5 h | **ME** |
+| A4 — `error.tsx` / `not-found.tsx` / `loading.tsx` boundaries | 1.5 h | AI |
+
+**Why first:** A1 is a public-repo liability. A3 gates everything else — without
+sign-out you cannot switch between the five test accounts, so no RLS work can be
+verified.
+
+### Tue Dec 22 — Session expiry + error mapping (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| B1 — `expire_sessions()` migration + schedule | 2 h | **ME** |
+| B2 — DB test group 15 (expiry frees cap slots) | 1 h | **ME** |
+| B3 — `src/lib/db-errors.ts`: 9 trigger messages → field + sentence | 2 h | **ME** |
+| B4 — Wire the map into the create form | 1 h | **ME** |
+
+**Why early:** without B1, every tester's cap clogs with dead sessions within
+two weeks of launch, and it is a migration — you want it in the cloud DB well
+before Jan 3.
+
+### Wed Dec 23 — Finish Phase 4 (5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| C1 — Cap-reached panel on `/sessions/new` | 2 h | **ME** |
+| C2 — Eligible gender options only | 1 h | AI |
+| C3 — Create-session layout + responsive | 2 h | AI |
+
+**Phase 4 closes here.** Everything after this is new surface.
+
+### Thu Dec 24 — Feed data layer (5.5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| D1 — Feed query (upcoming, future `ends_at`, `starts_at ASC`, 50-row cap) | 3 h | **ME** |
+| D2 — Session types + status badge helper | 1.5 h | AI |
+| D3 — Feed empty state | 1 h | AI |
+
+### Fri Dec 25 — Feed UI (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| E1 — `SessionCard` (no host name — detail page only) | 3 h | AI |
+| E2 — Feed list layout | 1.5 h | AI |
+| E3 — Feed loading + error states | 1.5 h | AI |
+
+### Sat Dec 26 — Filter + detail data (5.5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| F1 — Course filter **(cut #1 applied: course only)** | 2 h | AI |
+| F2 — Session detail data fetch (replaces the stub page) | 2 h | **ME** |
+| F3 — Session not-found page | 1 h | AI |
+| F4 — Join button disabled states | 0.5 h | AI |
+
+### Sun Dec 27 — Detail layout + tester feedback (6.5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| G1 — Session detail layout | 3 h | AI |
+| G2 — Access-denied page (not a 404, no leak of why) | 1.5 h | **ME** |
+| G3 — "Report a problem" intake | 2 h | AI |
+
+**Milestone:** browse → open a session works end to end. Good point to deploy a
+preview build and look at it on your phone.
+
+### Mon Dec 28 — **BUFFER DAY**
+
+No tasks. If the first week ran clean, rest — do not pull work forward. The
+second week is the hard one.
+
+### Tue Dec 29 — Join (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| H1 — `joinSession` via the RPC, all exceptions mapped | 3 h | **ME** |
+| H2 — Join button: pending, optimistic, rollback | 3 h | **ME** |
+
+### Wed Dec 30 — Leave, freshness, host cancel (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| I1 — Leave action + confirm dialog | 2 h | **ME** |
+| I2 — Refetch on focus **(realtime cut to POST-MVP)** | 2 h | AI |
+| I3 — Host cancel, solo-host only **(cut #2: no remove-member)** | 2 h | **ME** |
+
+### Thu Dec 31 — Verify, My Sessions, suspended page (5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| J1 — Verify cancellation protection by direct API call | 1 h | **ME** |
+| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)** | 2 h | AI |
+| J3 — `/suspended` page | 2 h | AI |
+
+**Milestone:** the full core loop — sign up → find → join → leave — is complete.
+
+### Fri Jan 1 — AUTH-9 + mobile (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| K1 — Suspension guard in `proxy.ts`; add `/sessions/**` to the matcher | 2 h | **ME** |
+| K2 — Mobile pass at 375px | 2 h | AI |
+| K3 — Tablet 768 + desktop 1280 | 2 h | AI |
+
+### Sat Jan 2 — **BUFFER DAY**
+
+No tasks. This is the one that absorbs the join/leave week overrunning.
+
+### Sun Jan 3 — Production deploy prep (5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| L1 — Secret audit | 1 h | **ME** |
+| L2 — Vercel production env + build | 1.5 h | **ME** |
+| L3 — Migrations applied to cloud Supabase, replay verified | 1.5 h | **ME** |
+| L4 — Seed prod: UTM course catalog + `app_settings` | 1 h | **ME** |
+
+### Mon Jan 4 — RLS verification (6 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| M1 — `npm run test:db` green against cloud, all 15 groups | 1 h | **ME** |
+| M2 — Gender/course visibility matrix through the real UI | 3 h | **ME** |
+| M3 — Admin leak check + suspension redirect check | 2 h | **ME** |
+
+The M2 matrix, run as five logins rather than five SQL queries:
+
+| Account | Open to all | Women only | Men only |
+|---|---|---|---|
+| `bob.male` | visible | hidden | visible |
+| `carol.female` | visible | visible | hidden |
+| `dana.female2` | visible | visible | hidden |
+| `sam.prefernot` | visible | hidden | hidden |
+| `alice.admin` | per own gender + admin surfaces | | |
+
+For every "hidden" cell, also paste the session's `/sessions/[id]` URL directly
+and confirm the access-denied page — not a 404, and not the session.
+
+### Tue Jan 5 — **CATCH-UP DAY** (5.5 h unallocated)
+
+Absorb anything that ran long. If nothing did, start POST-MVP item 1 on a branch
+— but it does not merge before the freeze.
+
+### Wed Jan 6 — **FEATURE FREEZE** + core QA (5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| N1 — Full core-flow pass, all five accounts | 5 h | **ME** |
+
+Sign up → magic link → onboarding → feed → create → browse → join → leave →
+solo-cancel, for each account. Log every defect. Fix only P0s today.
+
+### Thu Jan 7 — Mobile QA + P0 fixes (5 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| O1 — Real-phone QA against the preview URL | 2.5 h | **ME** |
+| O2 — Fix P0s from Jan 6–7 | 2.5 h | **ME** |
+
+Test the magic-link round trip on an actual phone. A link that opens in a
+different browser than the one that requested it is the single most likely
+launch-day failure, and devtools will not show it to you.
+
+### Fri Jan 8 — **SHIP** (3 h)
+
+| Task | Est. | Who |
+|---|---|---|
+| P1 — Merge `dev` → `main`, confirm the Vercel deploy | 1 h | **ME** |
+| P2 — Live smoke test with a genuinely fresh UTM account | 1.5 h | **ME** |
+| P3 — Confirm Supabase backups; tag the release | 0.5 h | **ME** |
+
+---
+
+## 4. What is deliberately not in the MVP
+
+### POST-MVP — Jan 9–30, during the testing window
+
+1. **Host edits session details** (time, location, booking, spots, note) with
+   email notification to joined members — PRD §3.5.1
+2. **Host removes a member** — *cut #2*
+3. **In-session chat** (Phase 7) — schema and grace-period RLS already exist; UI
+   only
+4. **Reporting UI, warnings, suspension workflow, appeals** (Phase 8)
+5. **Realtime spot counts** via Supabase Realtime subscriptions
+6. **Email notification worker** draining `outbound_notifications`
+7. **Remaining filters** — date range, location type, spots, gender override —
+   *cut #1*
+8. **My Sessions upcoming/past split** — *cut #3*
+9. **Feed pagination / load-more** beyond the 50-row cap
+10. **Admin console** (Phase 9) — `/admin/reports`, `/admin/appeals`,
+    `/admin/settings`
+11. Polish: empty-state illustrations, animations, skeletons, profile page
+12. Uptime monitoring
+
+### LATER — after Jan 30
+
+- `/admin/users` + the `admin_set_user_gender` RPC and its DB tests (PRD §3.7.1)
+- The full Phase 10 checklist across PRD §3.1–§3.9, §6.2, §6.3
+- Real UTM room-booking integration, file sharing, multi-campus (PRD §7)
+
+### The trade-off you are accepting
+
+Shipping without the reporting UI means that, for three weeks, the only abuse
+path is: a tester reports a problem through the `G3` link → you suspend the
+account by SQL → the `K1` middleware guard locks them out. That is defensible
+for roughly 20–40 classmates you can reach directly. **It stops being
+defensible the moment the app is shared beyond channels you personally control.**
+If you want to post it wider than your own course Discords before Phase 8 ships,
+move item 4 up.
+
+Gender enforcement, by contrast, is **not** deferred — it is enforced by
+`sessions_select_policy`, `join_session()`, and
+`enforce_host_gender_eligibility` at the database layer today, and `M2` verifies
+it through the real UI before launch.
+
+---
+
+## 5. Jan 9–30 — the testing window
+
+Budget: **10–20 hrs/week**, so roughly 30–60 h across the three weeks.
+
+### Week 1 (Jan 9–16) — recruit, watch, fix
+
+**Recruiting the first testers.** Aim for 15–25 people, not hundreds. The
+constraint is not signups, it is *density*: two students in the same course at
+the same time. A hundred users spread over eighty courses produces zero
+sessions; twenty users across four large first-year courses produces real ones.
+
+1. Pick 3–4 high-enrolment UTM courses you are actually in, and post only in
+   those course Discords / group chats. Dense beats broad.
+2. Post something concrete rather than a product pitch: *"I built a thing to
+   find study partners for \<COURSE\>. I'm hosting a session Thursday 4pm in the
+   library — join it and tell me what breaks."* Then actually host it.
+3. Seed the first few sessions yourself so nobody lands on an empty feed. An
+   empty feed on first visit is the one thing that guarantees they do not come
+   back.
+4. Ask every tester for one thing in return: the "Report a problem" link when
+   anything is confusing.
+
+**Collecting feedback.**
+
+- The `G3` intake form is the primary channel. Review it daily in week 1.
+- Keep a running `docs/FEEDBACK.md` with one line per report: date, account,
+  what they expected, what happened. Triage weekly into P0 / P1 / backlog.
+- Watch Supabase logs and Vercel function logs daily for the first week —
+  errors testers never bother reporting show up there first.
+- Two numbers worth tracking by hand: **sessions created per week** and
+  **sessions that reached 2+ members**. If the second is near zero, the problem
+  is density or discovery, not features.
+
+**Fix work.** Reserve the whole first week for P0s and friction from real use.
+Do not start POST-MVP features in week 1.
+
+### Weeks 2–3 (Jan 17–30) — POST-MVP, in this order
+
+| Order | Item | Est. | Why here |
+|---|---|---|---|
+| 1 | Host edits session details + member notification | 6–8 h | The most-requested missing action; right now a host with a changed plan can only leave, which strands the group. |
+| 2 | In-session chat (Phase 7) | 10–16 h | The clearest value-add once sessions actually fill. Schema and grace-period RLS already exist. |
+| 3 | Reporting UI (`reports` insert + modal) | 6–8 h | Ship before widening past channels you control. |
+| 4 | Email notification worker | 4–6 h | `outbound_notifications` rows are accumulating unsent from day one — joins, host transfers, removals. Nothing is lost, but nobody is being told. |
+| 5 | Realtime spot counts | 3–4 h | Removes the "I clicked join and it was full" confusion. |
+| 6 | Remaining filters + My Sessions split (cuts #1 and #3) | 4 h | Cheap; do them when feed volume makes them matter. |
+| 7 | Host remove-member (cut #2) | 3 h | Only needed once there is a real incident. |
+| 8 | Suspension/appeals UI + admin console (Phases 8–9) | 20–30 h | Required before any genuinely public launch. |
+
+Reassess the order at the end of week 1 against what testers actually hit. This
+list is a prior, not a commitment — the point of a three-week testing window is
+that real use outranks it.

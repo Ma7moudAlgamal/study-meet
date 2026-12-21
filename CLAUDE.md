@@ -20,9 +20,18 @@ This is a **learning project**. The user is building this app themselves in orde
 
 ## What This App Is
 
-StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` magic-link auth. The authoritative product spec is **`app-managment/StudyMeet-PRD.md` (v2.2)**. The execution roadmap is **`app-managment/StudyMeet-Solo-Dev-Roadmap.md`**.
+StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` magic-link auth.
 
-> **Important:** The roadmap is an older document. Its Phase 6 and Phase 8 descriptions still reference the removed "restricted user", "join polls", and "request-to-join" workflows. **Ignore those references.** The PRD v2.2 is always authoritative. The roadmap is only useful for phase sequencing and time estimates.
+### Which document wins
+
+| Question | Authority |
+|---|---|
+| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.3) — always authoritative |
+| **What ships by Jan 8 and in what order** | `docs/TODO.md` (ordered MUST-SHIP tasks) |
+| **When each task happens, and who writes it** | `docs/MVP_PLAN.md` (day-by-day Dec 21 → Jan 8) |
+| **Full-product scope, hour estimates, scope split** | `docs/StudyMeet-Solo-Dev-Roadmap.md` — see its §0.1 |
+
+> **Important:** the roadmap is the oldest of these. Its Phase 6 and Phase 8 descriptions still reference the removed "restricted user", "join polls", and "request-to-join" workflows — **ignore those references**. On scope and timing it is now subordinate to `docs/TODO.md` and `docs/MVP_PLAN.md`; its per-phase `MVP status:` banners say which bucket each phase fell into.
 
 ---
 
@@ -38,37 +47,62 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2026-12-19)
+## Current State (as of 2026-12-21) — shipping to a fixed date
 
-### Completed
+**MVP ships Thursday, January 8, 2027** (day before winter term). Feature freeze
+Jan 6. Real-student testing Jan 9–30 at 10–20 hrs/week. Budget to launch: ~88 h
+of must-ship work against ~93.5 h available, so the scope split is load-bearing —
+**do not propose re-adding deferred scope without saying it costs the date.**
 
-| Phase | Description | Status |
-|---|---|---|
-| Phase 1 | UI/Design System — component library, design tokens | Done |
-| Phase 2 | Database schema, all triggers, RLS, RPCs | Done |
-| Phase 3 | Auth (magic link), onboarding form, middleware | Done |
-| Phase 4 | Session creation form | ~80% — see open items below |
+Read `docs/TODO.md` and `docs/MVP_PLAN.md` before suggesting any work. The table below
+is a summary of them, not a second source of truth.
 
-### Phase 4 — Open Items (branch: `phase/04-session-creation`)
+### Phase status
 
-Tracked in `TODO.md`. Key issues:
-
-1. **Gender label bug** — the gender preference `<Select>` trigger shows the internal DB value (`men_only`) instead of the human label ("Men Only").
-2. **No creation error feedback** — DB trigger rejections (schedule conflict, host cap reached) show a generic "Failed to create session" message instead of specific, field-level errors.
-3. **Cap reached UX** — when the user has hit the hosted-session cap, the create-session page should show a clear message instead of the form; the create-session button on other pages should also be disabled.
-4. **Wrong post-creation redirect** — after creating a session the form redirects to `/feed`; it should redirect to `/sessions/[id]` for the new session.
-5. **Layout/styling** — the create-session page needs cleanup and a mobile/tablet/desktop responsiveness pass.
-
-### Not Yet Built (Phases 5–9)
-
-| Phase | Description |
+| Phase | Status |
 |---|---|
-| Phase 5 | Feed & Discovery — `/feed` is a placeholder with no session cards, filters, or detail page |
-| Phase 6 | Joining + Session Lifecycle — `join_session()` RPC exists in DB; no UI for join, leave, host controls, "My Sessions" |
-| Phase 7 | In-session Chat — DB schema exists; no UI |
-| Phase 8 | Reporting, Warnings, Suspended/Banned page |
-| Phase 9 | Admin console (`/admin/reports`, `/admin/appeals`, `/admin/settings`) |
-| Phase 10–12 | QA, launch, post-launch ops |
+| 1 — UI/Design system | Done |
+| 2 — DB schema, triggers, RLS, RPCs | Done, bar one gap (session expiry, below) |
+| 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) |
+| 4 — Session creation | ~80% — closes Dec 23 |
+| 5 — Feed & discovery | **MUST SHIP, reduced** — course filter only, no realtime, 50-row cap |
+| 6 — Joining & lifecycle | **MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
+| 7 — In-session chat | POST-MVP (Jan 9–30) |
+| 8 — Trust & safety | **Split** — `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
+| 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
+| 10 — QA | Reduced to the Jan 4 RLS matrix + Jan 6–7 QA; full PRD checklist LATER |
+| 11 — Launch | Jan 8 |
+| 12 — Post-launch ops | Starts Jan 9 |
+
+### Known gaps found 2026-12-20 (all in `docs/TODO.md`)
+
+1. **No session expiry.** Nothing in any migration ever sets `status` to
+   `ongoing` or `completed` — no `pg_cron`, no scheduled function. But
+   `enforce_host_cap`, the overlap check and the total-cap check all filter on
+   `status IN ('upcoming','full','ongoing')`, so a past session consumes a cap
+   slot forever. Fixed as TODO item **B1** (Dec 22). The PRD §3.5 status table
+   assumes this works; the DB does not implement it.
+2. **`src/app/(app)/sessions/[sessionId]/page.tsx` is a one-line stub**, so the
+   post-creation redirect lands on `<h1>Session Page for Session ID: …</h1>`.
+   TODO item **F2**.
+
+The other gaps found that day (no sign-out, the starter root page, no error /
+loading / not-found boundaries) were closed by A1–A4 on Dec 21 (`730e2bb`).
+
+### Deliberately deferred — do not treat as oversights
+
+Chat, reporting/warnings/appeals UI, the admin console, the email notification
+worker (`outbound_notifications` rows accumulate unsent), realtime spot counts,
+host session editing, and all polish. Plus three cuts taken up front on
+2026-12-20, all POST-MVP rather than abandoned: filters beyond course, host
+remove-member, and the My Sessions upcoming/past split. Full list in
+`docs/MVP_PLAN.md` §4.
+
+**The trade-off being accepted:** shipping without a reporting UI means the only
+abuse path for three weeks is the "Report a problem" link → suspend by SQL → the
+AUTH-9 middleware guard locks them out. That holds for ~20–40 classmates the user
+can reach directly, and stops holding if the app is shared wider. Gender
+enforcement itself is **not** deferred — it is live at the DB layer today.
 
 ---
 
@@ -81,10 +115,10 @@ Every business rule (capacity, eligibility, gender visibility, overlap, caps, ca
 All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFINER RPC. A direct `INSERT INTO session_members` from the client is intentionally blocked by RLS (no INSERT policy on that table). The RPC takes a row lock and runs all eligibility/capacity checks atomically.
 
 ### Auth guard (middleware)
-`src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` routes also need auth guards — currently handled per-page, not in middleware.
+`src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` routes are still guarded per-page rather than in middleware, in three files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
 
 ### Suspended users
-`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users. A dedicated "Banned page" UI is not yet built (Phase 8). AUTH-9 from the PRD (every request blocked for suspended users) is not yet enforced at the middleware layer.
+`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. Not yet built: the `/suspended` page (TODO **J3**) and AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). Both MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever on Jan 8.
 
 ---
 
@@ -102,7 +136,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, and the total spots cap with configurable limits.
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, and host gender eligibility + `users` column lockdown (`20261219120000`). Next up: the session-expiry migration (TODO **B1**).
+
+DB integration tests live in `scripts/db_tests.ts` — 14 groups, ~2,400 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 
@@ -131,4 +167,4 @@ npm run db:clean-users   # clean local test users
 - `main` — production, Vercel auto-deploy
 - `dev` — integration branch
 - `phase/XX-name` or `feature/XX` — feature branches off `dev`
-- Merge `dev → main` only at phase checkpoints (every 2–3 phases)
+- Merge `dev → main` only at phase checkpoints (every 2–3 phases). The next and most important one is the **Jan 8 production deploy** (TODO **P1**).

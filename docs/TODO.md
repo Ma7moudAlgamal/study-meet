@@ -1,14 +1,14 @@
 # TODO — MUST SHIP by Thu Jan 8, 2027
 
 **This file holds MUST-SHIP work only.** Everything deferred lives in
-[docs/MVP_PLAN.md](docs/MVP_PLAN.md) (POST-MVP / LATER sections) and in the
+[MVP_PLAN.md](MVP_PLAN.md) (POST-MVP / LATER sections) and in the
 roadmap's scope table. The pre-freeze backlog is archived at
-`app-managment/TODO-prefreeze-backup.md`.
+[archive/TODO-prefreeze-backup.md](archive/TODO-prefreeze-backup.md).
 
 - **Ship date:** Thursday, January 8, 2027
 - **Feature freeze:** Tuesday, January 6, 2027
 - **Budget:** ~5–6 focused hrs/day, no days off → ~88 h committed, ~93.5 h available
-- **Day-by-day schedule:** [docs/MVP_PLAN.md](docs/MVP_PLAN.md)
+- **Day-by-day schedule:** [MVP_PLAN.md](MVP_PLAN.md)
 
 Legend: **[ME]** = you write it (auth, RLS, triggers, session-control, anything
 security-touching). **[AI]** = Claude can draft it, you review (UI, styling,
@@ -151,7 +151,7 @@ Tasks are in the order they should be done.
       `mailto:` with the current page/session prefilled). This is the only
       tester-feedback and abuse-intake path shipping on Jan 8, since the
       reporting UI is POST-MVP — see the trade-off note in
-      [docs/MVP_PLAN.md](docs/MVP_PLAN.md).
+      [MVP_PLAN.md](MVP_PLAN.md).
 
 ---
 
