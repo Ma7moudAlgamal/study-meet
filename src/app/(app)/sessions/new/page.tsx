@@ -57,7 +57,7 @@ export default async function CreateSessionPage() {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen py-2">
+    <div className="flex flex-col flex-1 items-center justify-center py-2">
       <h1 className="text-2xl font-bold">Create Session</h1>
       <CreateSessionForm
         courses={userCourses}

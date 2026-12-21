@@ -1,58 +1,297 @@
-# TODO
+# TODO — MUST SHIP by Thu Jan 8, 2027
+
+**This file holds MUST-SHIP work only.** Everything deferred lives in
+[docs/MVP_PLAN.md](docs/MVP_PLAN.md) (POST-MVP / LATER sections) and in the
+roadmap's scope table. The pre-freeze backlog is archived at
+`app-managment/TODO-prefreeze-backup.md`.
+
+- **Ship date:** Thursday, January 8, 2027
+- **Feature freeze:** Tuesday, January 6, 2027
+- **Budget:** ~5–6 focused hrs/day, no days off → ~88 h committed, ~93.5 h available
+- **Day-by-day schedule:** [docs/MVP_PLAN.md](docs/MVP_PLAN.md)
+
+Legend: **[ME]** = you write it (auth, RLS, triggers, session-control, anything
+security-touching). **[AI]** = Claude can draft it, you review (UI, styling,
+form boilerplate, test scaffolding, config).
+
+Tasks are in the order they should be done.
 
 ---
 
-## Phase 4 — Session Creation
+## A. Unblock the repo and the app shell — Dec 21 (6 h)
 
-### Bugs / correctness
-- [ ] **Wrong redirect after creation** — currently goes to `/feed`; should go to `/sessions/[id]` for the new session.
-- [ ] **Gender preference label** — the select trigger shows the internal DB value (`men_only`) instead of the human label ("Men Only"). Fix the `SelectValue` display.
-- [ ] **Host gender not checked on session create/edit (DB gap)** — the gender eligibility check only runs inside `join_session()` (`init_schema.sql:438-440`). Nothing stops a Male or "Prefer not to say" host from creating a `women_only` session (or a Female / "Prefer not to say" host from creating a `men_only` one). Side effect: RLS `sessions_select_policy` then hides the session from its own host, so the post-insert `.select()` returns nothing and the redirect to `/sessions/[id]` breaks.
-  - Enforce at the DB layer (`BEFORE INSERT OR UPDATE OF gender_preference` trigger on `study_sessions`, or a check in whatever path creates the session). The UPDATE case matters because hosts can edit gender preference (PRD §3.5).
-  - The UI should then show only the options the user is eligible for ("Prefer not to say" → only "Open to all"). This is a convenience, not the gate.
-  - Add DB tests to `scripts/db_tests.ts` for the rejected create and edit cases.
-
-### Error handling
-- [ ] **Map trigger errors to field-level messages** — the form currently shows a generic "Failed to create session" on any DB error. Parse the trigger's error message and surface it inline (schedule conflict, host cap reached, past start time, booking fields missing, etc.).
-- [ ] **Cap-reached: replace form with a message** — when the user has already hit the hosted-session cap, the `/sessions/new` page should display a clear "You've reached your session limit" message instead of rendering the form.
-- [ ] **Cap-reached: disable create-session button elsewhere** — on the feed (and anywhere else a "Create Session" button appears), disable it and show a tooltip/message when the user is at their cap.
-
-### Polish (do last in this phase)
-- [ ] Clean up create-session page layout and form spacing.
-- [ ] Mobile + tablet responsiveness pass on the create-session form.
+- [x] **A1 — Root page + metadata (1 h) [AI]**
+      `src/app/page.tsx:31` contains a racial slur left over from edited
+      Next.js starter copy. It is committed and the GitHub repo is public, so it
+      would render at the live root URL. Delete the starter page entirely and
+      replace it with a redirect (`/feed` when authed, `/sign-in` otherwise).
+      Same task: replace the `"Create Next App"` metadata in
+      `src/app/layout.tsx` with real title/description.
+- [x] **A2 — App shell + nav (2 h) [AI]**
+      Header with product name and nav: Feed · My Sessions · New Session.
+      Collapses to a usable mobile header. Wraps all authed routes.
+- [x] **A3 — Sign-out (1.5 h) [ME]**
+      There is currently no sign-out anywhere in the app (`grep signOut` returns
+      nothing), so you cannot switch between the five test accounts without
+      clearing cookies by hand. Needed before any RLS testing is possible.
+- [x] **A4 — Error / not-found / loading boundaries (1.5 h) [AI]**
+      `error.tsx`, `not-found.tsx`, `loading.tsx` at the app root and under
+      `/feed` and `/sessions`. Today every `throw new Error(...)` in
+      `feed/page.tsx` and `sessions/new/page.tsx` shows the raw Next.js error
+      screen.
 
 ---
 
-## Phase 5 — Feed & Discovery
+## B. Session expiry + finish Phase 4 error mapping — Dec 22 (6 h)
 
-### Feed page (`/feed`)
-- [ ] Query `study_sessions` for `upcoming` status, sorted `starts_at ASC`, scoped to enrolled courses (RLS handles this automatically — just query normally).
-- [ ] Pagination (or load-more) on the feed.
-- [ ] Empty state: "No upcoming sessions for your courses" with a prompt to create one.
-- [ ] Loading skeleton while sessions are fetching.
-- [ ] Error state if the fetch fails, with a retry button.
+- [ ] **B1 — Session expiry migration (2 h) [ME]**
+      Nothing in any migration ever sets `status` to `ongoing` or `completed` —
+      there is no `pg_cron` and no scheduled function. But `enforce_host_cap`,
+      the overlap check and the total-cap check all filter on
+      `status IN ('upcoming','full','ongoing')`, so a past session consumes a cap
+      slot forever. Write `expire_sessions()` (upcoming/full → ongoing →
+      completed by `starts_at` / `ends_at`) and schedule it (pg_cron, or a Vercel
+      cron route hitting a SECURITY DEFINER RPC).
+- [ ] **B2 — DB test group 15 (1 h) [ME]**
+      In `scripts/db_tests.ts`: a session past `starts_at` becomes `ongoing`, past
+      `ends_at` becomes `completed`, and a completed session no longer counts
+      against the host cap or the total cap.
+- [ ] **B3 — Trigger-error → field message map (2 h) [ME]**
+      New `src/lib/db-errors.ts`. Nine distinct triggers can reject the create
+      insert (host cap, total cap, schedule overlap, past start, length cap,
+      booking window, spots cap, missing booking fields, host gender) and
+      `create-session-form.tsx:137-141` collapses all of them into
+      `"Failed to create session. Please try again."`. Map each message to a
+      field name + human sentence.
+- [ ] **B4 — Wire the map into the create form (1 h) [ME]**
+      Render the mapped message inline on the offending field, keep the generic
+      sentence only as the fallback for unmapped errors.
 
-### Session card component
-Fields to show (per PRD §3.3): course code, date/time, location, spots remaining, optional note, status badge.
-- [ ] Build the session card component.
-- [ ] Status badge: Upcoming / Full / Ongoing (derive from `status` field).
-- [ ] Do **not** show the host's first name on the card — that's detail-page only per the PRD.
+---
 
-### Filter bar
-- [ ] Course filter — options sourced from the user's own `user_courses` only, never the full catalog.
-- [ ] Date range filter — Today / This Week / Any.
-- [ ] Location type filter — On-campus / Online / Any.
-- [ ] Gender preference filter — auto-applied from the user's profile; overridable within what the user is eligible to see ("Prefer not to say" users get no override option since RLS already hides gendered sessions from them).
-- [ ] Filters update results without a full page reload.
+## C. Finish Phase 4 — Dec 23 (5 h)
 
-### Session detail page (`/sessions/[id]`)
-- [ ] Build the base layout: title, course, date/time, location, host first name, spots, gender preference, note, status badge, UTM booking info (if present).
-- [ ] Handle `Full` sessions: render the page normally with a "Full" indicator and a disabled join button — do not 404 or hide it.
-- [ ] Stub the **Join** button (wired up for real in Phase 6).
-- [ ] Unauthorized / wrong-course / wrong-gender access: show a dedicated "You don't have access to this session" page, not a 404.
-- [ ] 404 page for a session that doesn't exist.
+- [ ] **C1 — Cap-reached page state (2 h) [ME]**
+      `/sessions/new` never checks the host cap; it renders the form and lets the
+      trigger fail at submit. Count the user's active hosted sessions in
+      `page.tsx`, and render a "You've reached your session limit" panel instead
+      of the form when they are at `n_host_cap`.
+- [ ] **C2 — Eligible gender options only (1 h) [AI]**
+      "Prefer not to say" → only "Open to all"; Male → hide "Women only";
+      Female → hide "Men only". Convenience only; `enforce_host_gender_eligibility`
+      stays the gate.
+- [ ] **C3 — Create-session layout + responsive pass (2 h) [AI]**
+      The page is a `min-h-screen` centred `max-w-md` form with a `grid-cols-2`
+      row that crushes at 375px. Fix spacing and check 375 / 768 / 1280.
 
-### Realtime (spot count on feed cards)
-- [ ] Subscribe to `study_sessions` changes on the feed via Supabase Realtime.
-- [ ] When a session in the loaded feed fills up (`spots_remaining` reaches 0): update its badge to `Full` and disable its join button live — without a page refresh.
-- [ ] A session that fills up does not disappear from an already-loaded feed; fresh feed queries exclude it.
+---
+
+## D. Feed data layer — Dec 24 (5.5 h)
+
+- [ ] **D1 — Feed query (3 h) [ME]**
+      `study_sessions` where status is `upcoming` and `ends_at` is in the future,
+      sorted `starts_at ASC`, capped at 50 rows, joined to `courses`. RLS already
+      scopes to enrolled courses and gender eligibility — query normally, do not
+      re-filter in the client.
+- [ ] **D2 — Shared session types + status helper (1.5 h) [AI]**
+      Extend `src/types.ts` with the session row shape; add a helper that derives
+      the display badge (Upcoming / Full / Ongoing) from `status` + times.
+- [ ] **D3 — Feed empty state (1 h) [AI]**
+      "No upcoming sessions for your courses" + a create CTA.
+
+---
+
+## E. Feed UI — Dec 25 (6 h)
+
+- [ ] **E1 — SessionCard component (3 h) [AI]**
+      Course code, title, date/time rendered in `America/Toronto`, location,
+      spots remaining, status badge. **Do not show the host's first name** — that
+      is detail-page only per PRD §3.3.
+- [ ] **E2 — Feed list layout (1.5 h) [AI]**
+      Wire the cards into a responsive list/grid.
+- [ ] **E3 — Feed loading + error states (1.5 h) [AI]**
+      Spinner while fetching; error panel with a retry button.
+
+---
+
+## F. Filter + session detail (part 1) — Dec 26 (5.5 h)
+
+- [ ] **F1 — Course filter (2 h) [AI]**
+      Dropdown sourced from the user's own `user_courses` only, never the full
+      catalog. Updates results without a full page reload.
+      > **CUT → POST-MVP (cut #1):** date-range filter, location-type filter,
+      > spots filter, and the gender-preference override. Gender needs no UI at
+      > all for the MVP — `sessions_select_policy` already hides ineligible
+      > sessions at the DB layer.
+- [ ] **F2 — Session detail data fetch (2 h) [ME]**
+      Fetch the session, its course, the host's first name, and the current
+      user's membership state. Replaces the untracked one-line stub at
+      `src/app/sessions/[sessionId]/page.tsx`.
+- [ ] **F3 — Session not-found page (1 h) [AI]**
+      A real 404 for a session id that does not exist.
+- [ ] **F4 — Join button disabled states (0.5 h) [AI]**
+      Full / already a member / you are the host. Still a stub action at this
+      point — wired for real on Dec 29.
+
+---
+
+## G. Session detail (part 2) + tester feedback — Dec 27 (6.5 h)
+
+- [ ] **G1 — Session detail layout (3 h) [AI]**
+      Title, course, date/time, location, host first name, spots, gender
+      preference, note, status badge, and the UTM booking block when present.
+      A `Full` session renders normally with a Full indicator and a disabled join
+      button — it must not 404 or hide.
+- [ ] **G2 — Access-denied page (1.5 h) [ME]**
+      When RLS hides a session (wrong course, wrong gender, suspended), show a
+      dedicated "You don't have access to this session" page — not a 404, and not
+      a leak of why.
+- [ ] **G3 — "Report a problem" intake (2 h) [AI]**
+      A link in the app shell that opens a feedback form (Google Form or a
+      `mailto:` with the current page/session prefilled). This is the only
+      tester-feedback and abuse-intake path shipping on Jan 8, since the
+      reporting UI is POST-MVP — see the trade-off note in
+      [docs/MVP_PLAN.md](docs/MVP_PLAN.md).
+
+---
+
+## Dec 28 — BUFFER DAY (no tasks)
+
+---
+
+## H. Join — Dec 29 (6 h)
+
+- [ ] **H1 — joinSession action (3 h) [ME]**
+      Call the `join_session(p_session_id UUID)` RPC. A direct
+      `INSERT INTO session_members` is intentionally blocked by RLS — do not add
+      an INSERT policy. Map every `RAISE EXCEPTION` the RPC can throw (session
+      full, duplicate join, not enrolled, schedule conflict, total cap, women-only,
+      men-only, suspended, not active) to a specific user-facing message.
+- [ ] **H2 — Join button wiring (3 h) [ME]**
+      Pending state, optimistic spot decrement, rollback on failure, success
+      → membership view.
+
+---
+
+## I. Leave, freshness, host cancel — Dec 30 (6 h)
+
+- [ ] **I1 — Leave action + confirm dialog (2 h) [ME]**
+      DELETE the user's own `session_members` row.
+      `handle_session_member_departure()` already restores the spot, un-fulls the
+      session, transfers host to the earliest `joined_at` member, and deletes the
+      session when the last member leaves — do not reimplement any of that in the
+      client.
+- [ ] **I2 — Refetch on focus (2 h) [AI]**
+      Re-run the feed/detail query on window focus so spot counts stay roughly
+      fresh.
+      > **CUT → POST-MVP:** Supabase Realtime subscriptions for live spot counts.
+- [ ] **I3 — Host cancel action (2 h) [ME]**
+      Host-only "Cancel session", rendered only while the host is the sole
+      accepted member. Confirmation dialog required.
+      > **CUT → POST-MVP (cut #2):** host "remove member" action. Keep leave and
+      > solo-cancel only.
+
+---
+
+## J. Host cancel verify, My Sessions, suspended page — Dec 31 (5 h)
+
+- [ ] **J1 — Verify cancellation protection (1 h) [ME]**
+      Confirm by direct API call that the DB rejects a cancel once a second
+      member has joined (`enforce_cancellation_protection_trigger`), and surface
+      that rejection in the UI rather than a generic failure.
+- [ ] **J2 — My Sessions (2 h) [AI]**
+      `/sessions/mine` — a flat list of sessions the user hosts or has joined,
+      reusing `SessionCard`.
+      > **CUT → POST-MVP (cut #3):** the upcoming / past split. Flat list only.
+- [ ] **J3 — Suspended page (2 h) [AI]**
+      `/suspended` — shows the reason, the end date (or that it is permanent),
+      and what the user can do next.
+
+---
+
+## K. AUTH-9 + mobile pass — Jan 1 (6 h)
+
+- [ ] **K1 — AUTH-9 middleware guard (2 h) [ME]**
+      In `src/proxy.ts`: check `is_suspended` / `suspended_until` and redirect
+      every protected route to `/suspended`. Also add `/sessions/**` to the
+      protected matcher — it is currently guarded per-page in three files, which
+      will drift. This is the only safety lever shipping on Jan 8, because the
+      reporting and suspension UI are POST-MVP; suspending a bad actor is done by
+      SQL and this guard is what makes it bite.
+- [ ] **K2 — Mobile pass at 375px (2 h) [AI]**
+      Shell, feed, card, detail page.
+- [ ] **K3 — Tablet 768 + desktop 1280 check (2 h) [AI]**
+      Fix any overflow or horizontal scroll.
+
+---
+
+## Jan 2 — BUFFER DAY (no tasks)
+
+---
+
+## L. Production deploy prep — Jan 3 (5 h)
+
+- [ ] **L1 — Secret audit (1 h) [ME]**
+      Confirm `.env*` is untracked (it is, via `.gitignore`), that no key is
+      inlined anywhere in `src/`, and that `SUPABASE_SERVICE_ROLE_KEY` appears
+      only in `scripts/` and in Vercel's server-side env — never behind a
+      `NEXT_PUBLIC_` prefix.
+- [ ] **L2 — Vercel production env (1.5 h) [ME]**
+      Set production env vars, confirm `npm run build` succeeds on Vercel.
+- [ ] **L3 — Apply migrations to cloud Supabase (1.5 h) [ME]**
+      Verify they replay cleanly from scratch, including the new expiry migration.
+- [ ] **L4 — Seed production (1 h) [ME]**
+      Real UTM course catalog from `app-managment/utm_courses.csv`, plus the
+      `app_settings` row (id=1) with the final caps you want testers to live
+      under.
+
+---
+
+## M. RLS verification through the real UI — Jan 4 (6 h)
+
+- [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]**
+      All 15 groups green (14 existing + the new expiry group).
+- [ ] **M2 — Gender/course visibility matrix in the UI (3 h) [ME]**
+      Not the raw DB test — log in as each account and confirm the feed itself
+      hides what it should: `bob.male`, `carol.female`, `dana.female2`,
+      `sam.prefernot`. Include direct `/sessions/[id]` URL attempts for sessions
+      each account should not see, and confirm they get the access-denied page.
+- [ ] **M3 — Admin + suspension checks (2 h) [ME]**
+      `alice.admin`: confirm no admin-only data leaks to non-admins. Suspend one
+      test account by SQL and confirm every protected route redirects to
+      `/suspended` and that a direct API join is still rejected at the DB layer.
+
+---
+
+## Jan 5 — CATCH-UP DAY (5.5 h, unallocated)
+
+Absorb whatever ran long. If nothing did, start POST-MVP item 1 (host edit
+session details) — but do not merge it before the freeze.
+
+---
+
+## N. Feature freeze + QA — Jan 6 (5 h)
+
+- [ ] **N1 — FEATURE FREEZE. Core-flow QA, every account (5 h) [ME]**
+      Fresh account: sign up → magic link → onboarding → feed → create → browse →
+      join → leave → solo-cancel. Run it for all five test accounts. Log every
+      defect; fix only P0s today.
+
+---
+
+## O. Mobile QA + P0 fixes — Jan 7 (5 h)
+
+- [ ] **O1 — Mobile QA on a real phone (2.5 h) [ME]**
+      Against the Vercel preview URL, not just devtools. Magic-link redirect back
+      into a mobile browser is the thing most likely to be broken.
+- [ ] **O2 — Fix P0s found Jan 6–7 (2.5 h) [ME]**
+      Data loss, auth bypass, crashes, anything that blocks sign-up → join.
+
+---
+
+## P. Ship — Jan 8 (3 h)
+
+- [ ] **P1 — Merge `dev` → `main`, confirm Vercel deploy (1 h) [ME]**
+- [ ] **P2 — Live smoke test (1.5 h) [ME]**
+      A genuinely fresh UTM account, end to end, on the production URL.
+- [ ] **P3 — Confirm Supabase backups are on; tag the release (0.5 h) [ME]**

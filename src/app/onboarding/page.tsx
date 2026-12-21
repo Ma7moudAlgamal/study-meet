@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import OnboardingForm from "./onboarding-form";
+import SignOutButton from "@/components/app-shell/sign-out-button";
 
 export default async function Onboarding() {
   const supabase = await createClient();
@@ -29,7 +30,17 @@ export default async function Onboarding() {
   
   return (
     <div className="p-8 max-w-2xl mx-auto">
-      <h1 className="text-2xl font-bold mb-4">Welcome to Onboarding</h1>
+      {/* Onboarding sits outside the (app) shell, so it needs its own way out:
+          someone who signed in with the wrong UTM account would otherwise be stuck. */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-bold">Welcome to Onboarding</h1>
+        <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <span className="truncate" title={user.email}>
+            {user.email}
+          </span>
+          <SignOutButton />
+        </div>
+      </div>
       <OnboardingForm/>
     </div>
   );
