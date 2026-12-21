@@ -132,7 +132,7 @@ export default function CreateSessionForm({
       host_id: user.id,
     };
 
-    const { error } = await supabase.from("study_sessions").insert(sessionData);
+    const { data, error } = await supabase.from("study_sessions").insert(sessionData).select("id").single();
 
     if (error) {
       console.error("Error creating session:", error);
@@ -141,7 +141,7 @@ export default function CreateSessionForm({
       return;
     }
 
-    router.replace("/feed");
+    router.replace(`/sessions/${data.id}`);
   }
 
   return (

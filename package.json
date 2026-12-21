@@ -13,7 +13,8 @@
     "test:onboarding-migration": "tsx scripts/test-onboarding-migration.ts",
     "test:cloud-cleanup": "tsx scripts/cloud-cleanup.ts",
     "seed:delete-users": "tsx scripts/delete-seed-users.ts",
-    "db:clean-users": "tsx scripts/clean-local-users.ts"
+    "db:clean-users": "tsx scripts/clean-local-users.ts",
+    "daddy:home": "npx supabase start && npm run dev"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
