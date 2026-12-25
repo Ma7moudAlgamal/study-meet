@@ -6,6 +6,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,11 @@ import UTMBooking from "./utm-booking";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "@/components/ui/spinner";
 import { GENDER_PREFRENCES_LABELS } from "@/lib/constants";
+import {
+  mapCreateSessionError,
+  type SessionFormError,
+  type SessionFormField,
+} from "@/lib/db-errors";
 
 const MAX_DESCRIPTION_LENGTH = 200;
 
@@ -67,7 +73,19 @@ export default function CreateSessionForm({
   const [spotsTotal, setSpotsTotal] = useState(2);
   const [utmBooking, setUtmBooking] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
+  // One error at a time: the database stops at the first rule that fails, so
+  // there is never more than one to show. field: null means form-level.
+  const [formError, setFormError] = useState<SessionFormError | null>(null);
+
+  /** The message to show under this field, or null if the error is elsewhere. */
+  const errorFor = (field: SessionFormField) =>
+    formError?.field === field ? formError.message : null;
+
+  /** Clears the error once the student edits a field it points at. */
+  const clearErrorOn = (...fields: SessionFormField[]) =>
+    setFormError((current) =>
+      current?.field && fields.includes(current.field) ? null : current,
+    );
 
   const startsAt =
     date && times.start
@@ -87,12 +105,16 @@ export default function CreateSessionForm({
 
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage("");
+    setFormError(null);
 
     // The date picker and time picker use React state, so their values won’t appear in FormData by themselves.
     // This check makes sure they’ve been chosen before you send the form.
-    if (!date || !times.start || !times.end) {
-      setMessage("Please select a date and time for the session.");
+    if (!date) {
+      setFormError({ field: "date", message: "Pick a date for the session." });
+      return;
+    }
+    if (!times.start || !times.end) {
+      setFormError({ field: "time", message: "Pick a start and an end time." });
       return;
     }
     setLoading(true);
@@ -111,7 +133,10 @@ export default function CreateSessionForm({
     } = await supabase.auth.getUser();
 
     if (userError || !user) {
-      setMessage("Error retrieving user information. Please try again.");
+      setFormError({
+        field: null,
+        message: "Error retrieving user information. Please try again.",
+      });
       setLoading(false);
       return;
     }
@@ -135,8 +160,9 @@ export default function CreateSessionForm({
     const { data, error } = await supabase.from("study_sessions").insert(sessionData).select("id").single();
 
     if (error) {
+      // Keep logging the raw error: the mapped message hides the real cause.
       console.error("Error creating session:", error);
-      setMessage("Failed to create session. Please try again.");
+      setFormError(mapCreateSessionError(error));
       setLoading(false);
       return;
     }
@@ -150,13 +176,20 @@ export default function CreateSessionForm({
       onSubmit={handleSubmit}
     >
       <div className="grid gap-4 grid-cols-2">
-        <Field>
+        <Field data-invalid={!!errorFor("title")}>
           <FieldLabel htmlFor="session_title">
             Session Title <span className="text-destructive">*</span>
           </FieldLabel>
-          <Input id="session_title" name="title" required />
+          <Input
+            id="session_title"
+            name="title"
+            required
+            aria-invalid={!!errorFor("title")}
+            onChange={() => clearErrorOn("title")}
+          />
+          <FieldError>{errorFor("title")}</FieldError>
         </Field>
-        <Field>
+        <Field data-invalid={!!errorFor("gender_preference")}>
           <FieldLabel htmlFor="gender_preference">
             Gender Preference <span className="text-destructive">*</span>
           </FieldLabel>
@@ -165,8 +198,9 @@ export default function CreateSessionForm({
             id="gender_preference"
             name="gender_preference"
             items={GENDER_PREFRENCES_LABELS}
+            onValueChange={() => clearErrorOn("gender_preference")}
           >
-            <SelectTrigger>
+            <SelectTrigger aria-invalid={!!errorFor("gender_preference")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -177,12 +211,13 @@ export default function CreateSessionForm({
                   </SelectItem>
                 ),
               )}
-              
+
             </SelectContent>
           </Select>
+          <FieldError>{errorFor("gender_preference")}</FieldError>
         </Field>
       </div>
-      <Field>
+      <Field data-invalid={!!errorFor("course_id")}>
         <FieldLabel htmlFor="course_id">Session course</FieldLabel>
         <Select
           required
@@ -192,8 +227,9 @@ export default function CreateSessionForm({
             value: course.id,
             label: `${course.course_code}`,
           }))}
+          onValueChange={() => clearErrorOn("course_id")}
         >
-          <SelectTrigger>
+          <SelectTrigger aria-invalid={!!errorFor("course_id")}>
             <SelectValue placeholder="Select a course" />
           </SelectTrigger>
           <SelectContent>
@@ -204,6 +240,7 @@ export default function CreateSessionForm({
             ))}
           </SelectContent>
         </Select>
+        <FieldError>{errorFor("course_id")}</FieldError>
       </Field>
       <Field>
         <FieldLabel>Description</FieldLabel>
@@ -232,7 +269,7 @@ export default function CreateSessionForm({
           </span>
         </div>
       </Field>
-      <Field className="mx-auto">
+      <Field className="mx-auto" data-invalid={!!errorFor("date")}>
         <FieldLabel htmlFor="date-picker-simple">Date</FieldLabel>
         <Popover>
           <PopoverTrigger
@@ -241,6 +278,7 @@ export default function CreateSessionForm({
                 variant="outline"
                 id="date-picker-simple"
                 className="justify-start font-normal"
+                aria-invalid={!!errorFor("date")}
               >
                 {date ? format(date, "PPP") : <span>Pick a date</span>}
               </Button>
@@ -254,23 +292,32 @@ export default function CreateSessionForm({
                 { after: latestBookingDate },
               ]}
               selected={date}
-              onSelect={setDate}
+              onSelect={(nextDate) => {
+                setDate(nextDate);
+                // A new day can also fix a time error (overlap, past start).
+                clearErrorOn("date", "time");
+              }}
               defaultMonth={date}
             />
           </PopoverContent>
         </Popover>
+        <FieldError>{errorFor("date")}</FieldError>
       </Field>
-      <Field>
+      <Field data-invalid={!!errorFor("time")}>
         <Pattern
           selectedDate={date}
           sessionLengthCap={session_length_cap}
           sessionBookingWindowMonths={session_booking_window_months}
           times={times}
-          onTimesChange={setTimes}
+          onTimesChange={(nextTimes) => {
+            setTimes(nextTimes);
+            clearErrorOn("time");
+          }}
         />
+        <FieldError>{errorFor("time")}</FieldError>
       </Field>
 
-      <Field>
+      <Field data-invalid={!!errorFor("spots_total")}>
         <div className="mx-auto grid w-full max-w-xs gap-3">
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor="spots_total">Total Spots</FieldLabel>
@@ -283,11 +330,15 @@ export default function CreateSessionForm({
             name="spots_total"
             defaultValue={[2]}
             value={[spotsTotal ?? 0]}
-            onValueChange={(value: any) => setSpotsTotal(value[0])}
+            onValueChange={(value: any) => {
+              setSpotsTotal(value[0]);
+              clearErrorOn("spots_total");
+            }}
             min={2}
             max={session_spots_total_cap}
             step={1}
           />
+          <FieldError>{errorFor("spots_total")}</FieldError>
         </div>
       </Field>
       <Field>
@@ -299,8 +350,28 @@ export default function CreateSessionForm({
           required
         />
       </Field>
-      <UTMBooking utmBooking={utmBooking} setUtmBooking={setUtmBooking} />
-      {message && <p className="text-destructive text-sm mt-1">{message}</p>}
+      {/* React's onChange bubbles, so typing in any booking input inside
+          clears a booking error without UTMBooking needing to know about it. */}
+      <div onChange={() => clearErrorOn("booking")}>
+        <UTMBooking
+          utmBooking={utmBooking}
+          setUtmBooking={(value) => {
+            setUtmBooking(value);
+            clearErrorOn("booking");
+          }}
+        />
+        <FieldError className="mt-2">{errorFor("booking")}</FieldError>
+      </div>
+      {/* Shown next to the button for every error: a field error may be
+          scrolled out of view, so the student still needs to see that
+          something went wrong and where to look. */}
+      {formError && (
+        <FieldError>
+          {formError.field === null
+            ? formError.message
+            : "Fix the highlighted field above, then submit again."}
+        </FieldError>
+      )}
       <Field>
         {loading ? (
           <Button variant="secondary" className="w-full" disabled>

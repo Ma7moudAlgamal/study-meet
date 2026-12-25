@@ -168,9 +168,11 @@ async function makeSession(
   return { data, error };
 }
 
-// Inserts a session directly via admin (bypasses RLS + most triggers).
-// Use this only for setting up state that can't go through the normal path
-// (e.g. a session with a past ends_at to test the grace-period boundary).
+// Inserts a session directly via admin. The service role bypasses RLS only:
+// every trigger still fires, so this can NOT create a session in the past
+// (enforce_session_future rejects it for every role). Use it for state that
+// RLS would block, e.g. a session the inserting user isn't allowed to host.
+// Returns null on any error, without the message.
 async function adminInsertSession(
   fields: Record<string, unknown>,
 ): Promise<string | null> {
@@ -2294,6 +2296,264 @@ async function testUserWriteLockdown(u: Record<string, UserHandle>) {
   );
 }
 
+/**
+ * Group 15 — Session Expiry
+ * TODO B1/B2, migration 20261222043433_add_session_expiry.
+ *
+ * A session can't be created in the past: enforce_session_future fires for
+ * every role, service role included. So this creates sessions that start a
+ * few seconds from now, waits for them to start / end, and calls
+ * expire_sessions() directly instead of waiting for the 15-minute pg_cron run.
+ *
+ * The waits include a few seconds of margin because the test compares Node's
+ * clock with the database's, and Docker on Windows can drift by a second or two.
+ */
+const ACTIVE_STATUSES = ["upcoming", "full", "ongoing"];
+const CLOCK_MARGIN_MS = 3_000;
+
+const secondsFromNow = (s: number) =>
+  new Date(Date.now() + s * 1_000).toISOString();
+
+async function sleepUntil(iso: string) {
+  const ms = new Date(iso).getTime() + CLOCK_MARGIN_MS - Date.now();
+  if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+}
+
+async function setCaps(hostCap: number, totalCap: number) {
+  await admin
+    .from("app_settings")
+    .update({ n_host_cap: hostCap, n_total_cap: totalCap })
+    .eq("id", 1);
+}
+
+/** Sessions this user hosts that count against n_host_cap. */
+async function countActiveHosted(userId: string): Promise<number | null> {
+  const { count, error } = await admin
+    .from("study_sessions")
+    .select("id", { count: "exact", head: true })
+    .eq("host_id", userId)
+    .in("status", ACTIVE_STATUSES);
+  assert(!error && count !== null, "Setup: count active hosted sessions", error?.message);
+  return error ? null : count;
+}
+
+/** Sessions this user is a member of that count against n_total_cap. */
+async function countActiveMemberships(userId: string): Promise<number | null> {
+  const { count, error } = await admin
+    .from("session_members")
+    .select("session_id, study_sessions!inner(status)", {
+      count: "exact",
+      head: true,
+    })
+    .eq("user_id", userId)
+    .in("study_sessions.status", ACTIVE_STATUSES);
+  assert(!error && count !== null, "Setup: count active memberships", error?.message);
+  return error ? null : count;
+}
+
+async function testSessionExpiry(u: Record<string, UserHandle>) {
+  section("15 · Session Expiry (expire_sessions)");
+
+  const { data: originalCaps } = await admin
+    .from("app_settings")
+    .select("n_host_cap, n_total_cap")
+    .eq("id", 1)
+    .single();
+  assert(!!originalCaps, "Setup: read host/total caps");
+  if (!originalCaps) return;
+
+  await setCaps(99, 99);
+  try {
+    await runSessionExpiry(u);
+  } finally {
+    await admin.from("app_settings").update(originalCaps).eq("id", 1);
+  }
+}
+
+async function runSessionExpiry(u: Record<string, UserHandle>) {
+  // ── The REVOKE: only pg_cron (postgres) and the service role may run it ──
+  const { error: userRpcErr } = await u.bob.client.rpc("expire_sessions");
+  assert(!!userRpcErr, "Authenticated user cannot call expire_sessions()");
+
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const { error: anonRpcErr } = await anonClient.rpc("expire_sessions");
+  assert(!!anonRpcErr, "Anonymous caller cannot call expire_sessions()");
+
+  // ── Setup ──
+  // Different hosts, so the near-now sessions don't trip the overlap check.
+  //   willGoOngoing: starts in 5s, ends in 20s  → ongoing, then completed
+  //   willSkip:      starts in 5s, ends in 10s  → completed without ever
+  //                  being seen as ongoing (started AND ended between runs)
+  //   willCancel:    near-now, cancelled before it ends → must stay cancelled
+  //   farFuture:     next month → must stay upcoming
+  const willGoOngoing = await makeSession(u.bob, {
+    starts_at: secondsFromNow(5),
+    ends_at: secondsFromNow(20),
+  });
+  const willSkip = await makeSession(u.sam, {
+    starts_at: secondsFromNow(5),
+    ends_at: secondsFromNow(10),
+  });
+  const willCancel = await makeSession(u.alice, {
+    starts_at: secondsFromNow(5),
+    ends_at: secondsFromNow(10),
+  });
+  const farFuture = await makeSession(u.bob, {
+    starts_at: future(1500),
+    ends_at: future(1502),
+  });
+
+  const setupErr =
+    willGoOngoing.error ?? willSkip.error ?? willCancel.error ?? farFuture.error;
+  assert(!setupErr, "Setup: create near-now and future sessions", setupErr?.message);
+  if (!willGoOngoing.data || !willSkip.data || !willCancel.data || !farFuture.data) {
+    return;
+  }
+  const ids = {
+    ongoing: willGoOngoing.data.id,
+    skip: willSkip.data.id,
+    cancel: willCancel.data.id,
+    future: farFuture.data.id,
+  };
+
+  const { error: cancelErr } = await u.alice.client
+    .from("study_sessions")
+    .update({ status: "cancelled" })
+    .eq("id", ids.cancel);
+  assert(!cancelErr, "Setup: solo host cancels a near-now session", cancelErr?.message);
+
+  // ── Before expiry: the live session counts against both of sam's caps ──
+  // Done before the wait, so a pg_cron run landing mid-test can't interfere.
+  const hostedBefore = await countActiveHosted(u.sam.userId);
+  const totalBefore = await countActiveMemberships(u.sam.userId);
+  if (hostedBefore === null || totalBefore === null) return;
+
+  await setCaps(hostedBefore, 99);
+  const hostCapBefore = await makeSession(u.sam, {
+    starts_at: future(1620),
+    ends_at: future(1622),
+  });
+  assert(
+    !!hostCapBefore.error?.message.includes("host sessions cap"),
+    "Before expiry: a live session counts against the host cap",
+    hostCapBefore.error?.message ?? "insert was accepted",
+  );
+
+  await setCaps(99, totalBefore);
+  const totalCapBefore = await makeSession(u.sam, {
+    starts_at: future(1630),
+    ends_at: future(1632),
+  });
+  assert(
+    !!totalCapBefore.error?.message.includes("total active sessions cap"),
+    "Before expiry: a live session counts against the total cap",
+    totalCapBefore.error?.message ?? "insert was accepted",
+  );
+  await setCaps(99, 99);
+
+  // ── First run: after willSkip has ended, while willGoOngoing is running ──
+  await sleepUntil(String(willSkip.data.ends_at));
+
+  const { error: expireErr } = await admin.rpc("expire_sessions");
+  assert(!expireErr, "Service role can call expire_sessions()", expireErr?.message);
+
+  const readStatuses = async () => {
+    const { data } = await admin
+      .from("study_sessions")
+      .select("id, status")
+      .in("id", Object.values(ids));
+    const byId = new Map((data ?? []).map((r) => [r.id, r.status]));
+    return {
+      ongoing: byId.get(ids.ongoing),
+      skip: byId.get(ids.skip),
+      cancel: byId.get(ids.cancel),
+      future: byId.get(ids.future),
+    };
+  };
+
+  const afterFirst = await readStatuses();
+  assert(
+    afterFirst.ongoing === "ongoing",
+    "Started but not ended → ongoing",
+    `got ${afterFirst.ongoing}`,
+  );
+  assert(
+    afterFirst.skip === "completed",
+    "Started and ended between runs → completed (skips ongoing)",
+    `got ${afterFirst.skip}`,
+  );
+  assert(
+    afterFirst.cancel === "cancelled",
+    "Cancelled session is never touched",
+    `got ${afterFirst.cancel}`,
+  );
+  assert(
+    afterFirst.future === "upcoming",
+    "Future session stays upcoming",
+    `got ${afterFirst.future}`,
+  );
+
+  // ── Running it again straight away changes nothing ──
+  await admin.rpc("expire_sessions");
+  const afterRepeat = await readStatuses();
+  assert(
+    JSON.stringify(afterRepeat) === JSON.stringify(afterFirst),
+    "Second run with no time passing changes nothing",
+    `${JSON.stringify(afterFirst)} → ${JSON.stringify(afterRepeat)}`,
+  );
+
+  // ── After expiry: same cap values as before, now with room ──
+  const hostedAfter = await countActiveHosted(u.sam.userId);
+  assert(
+    hostedAfter === hostedBefore - 1,
+    "Completed session no longer counted as an active hosted session",
+    `before ${hostedBefore}, after ${hostedAfter}`,
+  );
+
+  await setCaps(hostedBefore, 99);
+  const hostCapAfter = await makeSession(u.sam, {
+    starts_at: future(1640),
+    ends_at: future(1642),
+  });
+  assert(
+    !hostCapAfter.error,
+    "After expiry: the same host cap now allows a new session",
+    hostCapAfter.error?.message,
+  );
+  // Take that session back out of the count so the total-cap check below
+  // starts from the same place it did before expiry.
+  if (hostCapAfter.data) {
+    await admin
+      .from("study_sessions")
+      .update({ status: "cancelled" })
+      .eq("id", hostCapAfter.data.id);
+  }
+
+  await setCaps(99, totalBefore);
+  const totalCapAfter = await makeSession(u.sam, {
+    starts_at: future(1650),
+    ends_at: future(1652),
+  });
+  assert(
+    !totalCapAfter.error,
+    "After expiry: the same total cap now allows a new session",
+    totalCapAfter.error?.message,
+  );
+  await setCaps(99, 99);
+
+  // ── Second run: after willGoOngoing has ended → ongoing becomes completed ──
+  await sleepUntil(String(willGoOngoing.data.ends_at));
+  await admin.rpc("expire_sessions");
+  const afterSecond = await readStatuses();
+  assert(
+    afterSecond.ongoing === "completed",
+    "Ongoing session that has ended → completed",
+    `got ${afterSecond.ongoing}`,
+  );
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -2368,6 +2628,7 @@ async function main() {
     await testCourseLimits(u);
     await testHostGenderEligibility(u);
     await testUserWriteLockdown(u);
+    await testSessionExpiry(u);
   } finally {
     const { error: settingsRestoreError } = await admin
       .from("app_settings")
