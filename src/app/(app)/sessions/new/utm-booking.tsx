@@ -49,7 +49,7 @@ export default function UTMBooking({
         </FieldContent>
       </Field>
       {utmBooking && (
-        <div>
+        <div className="mt-6 space-y-6">
           <Field>
             <FieldLabel htmlFor="booking_name">Booking Name</FieldLabel>
             <Input

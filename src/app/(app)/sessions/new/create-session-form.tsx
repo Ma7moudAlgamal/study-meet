@@ -37,7 +37,10 @@ import { Label } from "@/components/ui/label";
 import UTMBooking from "./utm-booking";
 import { createClient } from "@/lib/supabase/client";
 import { Spinner } from "@/components/ui/spinner";
-import { GENDER_PREFRENCES_LABELS } from "@/lib/constants";
+import {
+  GENDER_PREFRENCES_LABELS,
+  type GenderPreference,
+} from "@/lib/constants";
 import {
   mapCreateSessionError,
   type SessionFormError,
@@ -48,6 +51,8 @@ const MAX_DESCRIPTION_LENGTH = 200;
 
 interface CourseListProps {
   courses: Course[];
+  /** Only the preferences this host is allowed to pick. */
+  genderOptions: GenderPreference[];
   session_length_cap: number;
   session_booking_window_months: number;
   session_spots_total_cap: number;
@@ -55,6 +60,7 @@ interface CourseListProps {
 
 export default function CreateSessionForm({
   courses,
+  genderOptions,
   session_length_cap,
   session_booking_window_months,
   session_spots_total_cap,
@@ -171,11 +177,8 @@ export default function CreateSessionForm({
   }
 
   return (
-    <form
-      className="w-full max-w-md space-y-4 overflow-hidden"
-      onSubmit={handleSubmit}
-    >
-      <div className="grid gap-4 grid-cols-2">
+    <form className="w-full space-y-6" onSubmit={handleSubmit}>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-4">
         <Field data-invalid={!!errorFor("title")}>
           <FieldLabel htmlFor="session_title">
             Session Title <span className="text-destructive">*</span>
@@ -198,20 +201,19 @@ export default function CreateSessionForm({
             id="gender_preference"
             name="gender_preference"
             items={GENDER_PREFRENCES_LABELS}
+            // With a single option there is nothing to choose, so preselect it.
+            defaultValue={genderOptions.length === 1 ? genderOptions[0] : null}
             onValueChange={() => clearErrorOn("gender_preference")}
           >
             <SelectTrigger aria-invalid={!!errorFor("gender_preference")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.entries(GENDER_PREFRENCES_LABELS).map(
-                ([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ),
-              )}
-
+              {genderOptions.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {GENDER_PREFRENCES_LABELS[value]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <FieldError>{errorFor("gender_preference")}</FieldError>
@@ -235,7 +237,10 @@ export default function CreateSessionForm({
           <SelectContent>
             {courses.map((course) => (
               <SelectItem key={course.course_code} value={course.id}>
-                <strong>{course.course_code}</strong> - {course.course_title}
+                {/* SelectItem is nowrap; long titles must wrap on phones. */}
+                <span className="whitespace-normal">
+                  <strong>{course.course_code}</strong> - {course.course_title}
+                </span>
               </SelectItem>
             ))}
           </SelectContent>
@@ -269,7 +274,7 @@ export default function CreateSessionForm({
           </span>
         </div>
       </Field>
-      <Field className="mx-auto" data-invalid={!!errorFor("date")}>
+      <Field data-invalid={!!errorFor("date")}>
         <FieldLabel htmlFor="date-picker-simple">Date</FieldLabel>
         <Popover>
           <PopoverTrigger
@@ -318,7 +323,7 @@ export default function CreateSessionForm({
       </Field>
 
       <Field data-invalid={!!errorFor("spots_total")}>
-        <div className="mx-auto grid w-full max-w-xs gap-3">
+        <div className="grid w-full gap-3">
           <div className="flex items-center justify-between gap-2">
             <FieldLabel htmlFor="spots_total">Total Spots</FieldLabel>
             <span className="text-sm text-muted-foreground">

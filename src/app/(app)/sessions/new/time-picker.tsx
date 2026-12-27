@@ -162,8 +162,8 @@ export function Pattern({
   };
 
   return (
-    <div className="flex w-full max-w-sm flex-col gap-3">
-      <FieldGroup className="grid grid-cols-2">
+    <div className="flex w-full flex-col gap-3">
+      <FieldGroup className="grid grid-cols-2 gap-4">
         <Field>
           <FieldLabel id={`${id}-start-label`} htmlFor={`${id}-start`}>
             Start
@@ -210,7 +210,7 @@ export function Pattern({
           No start times remain today. Choose a future date.
         </p>
       )}
-      <div className="grid grid-cols-2">
+      <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
         <p role="status" className="text-muted-foreground text-sm">
           {visibleStart && visibleEnd
             ? `Duration: ${formatDuration(toMinutes(visibleEnd) - toMinutes(visibleStart))}`
