@@ -32,6 +32,10 @@
 
 ## 0.1 MVP Scope Split (as of 2026-12-20)
 
+> **Progress, 2026-12-26:** A, B and C are done, so Phase 4 is closed. Phase 5
+> is next. Live status and the phase → task table are in
+> [MVP_PLAN.md §3](MVP_PLAN.md).
+
 Every remaining item is sorted into one of three buckets. Budget:
 19 days × 5.5 focused h = 104.5 h gross, 93.5 h net of two buffer days, against
 88 h of named MUST-SHIP tasks.
@@ -40,9 +44,9 @@ Every remaining item is sorted into one of three buckets. Budget:
 
 | Ref | Item | Est. | Phase origin |
 |---|---|---|---|
-| A | Repo/app unblock: remove the slur committed at `src/app/page.tsx:31`, real metadata, app shell + nav, **sign-out** (does not exist today), error/not-found/loading boundaries | 6 h | new |
-| B | **Session expiry** — `expire_sessions()` migration + schedule + DB tests. No migration ever sets `ongoing`/`completed`, yet the host-cap, total-cap and overlap triggers all filter on `status IN ('upcoming','full','ongoing')`, so past sessions consume cap slots forever | 3 h | **new — gap found 2026-12-20** |
-| B/C | Finish Phase 4: trigger-error → field-level mapping, cap-reached page state, eligible gender options, layout + responsive | 8 h | 4 |
+| A ✅ | Repo/app unblock: remove the slur committed at `src/app/page.tsx:31`, real metadata, app shell + nav, **sign-out** (does not exist today), error/not-found/loading boundaries | 6 h | new |
+| B ✅ | **Session expiry** — `expire_sessions()` migration + schedule + DB tests. No migration ever sets `ongoing`/`completed`, yet the host-cap, total-cap and overlap triggers all filter on `status IN ('upcoming','full','ongoing')`, so past sessions consume cap slots forever | 3 h | **new — gap found 2026-12-20** |
+| B/C ✅ | Finish Phase 4: trigger-error → field-level mapping, cap-reached page state, eligible gender options, layout + responsive | 8 h | 4 |
 | D/E | Feed: query, `SessionCard`, empty/loading/error states, 50-row cap | 11.5 h | 5 |
 | F | Course filter only | 2 h | 5 |
 | F/G | Session detail page, access-denied page, 404 | 8 h | 5 |
@@ -92,10 +96,10 @@ and 6 in the POST-MVP list, and are marked at their task sites in
 | Phase | Status |
 |---|---|
 | 1 — UI/Design System | **Done** |
-| 2 — DB schema, triggers, RLS, RPCs | **Done** (one gap found: session expiry → MUST-SHIP item B) |
+| 2 — DB schema, triggers, RLS, RPCs | **Done** (session-expiry gap closed by B1/B2, Dec 25) |
 | 3 — Auth & onboarding | **Done** (AUTH-9 suspension guard outstanding → MUST-SHIP) |
-| 4 — Session creation | ~80% → **finishes Dec 23** |
-| 5 — Feed & discovery | **MUST SHIP**, reduced (course filter only, no realtime, 50-row cap) |
+| 4 — Session creation | **Done** (Dec 26) |
+| 5 — Feed & discovery | **NEXT — MUST SHIP**, reduced (course filter only, no realtime, 50-row cap) |
 | 6 — Joining & lifecycle | **MUST SHIP**, reduced (no host edit, no remove-member) |
 | 7 — In-session chat | **POST-MVP** |
 | 8 — Trust & safety | **Split:** `/suspended` + AUTH-9 guard MUST SHIP; reporting, warnings, appeals POST-MVP |
@@ -156,9 +160,9 @@ Lock down the look and feel before writing feature code, so you're not making de
 ## Phase 2: Database Schema, Security & Backend Foundation
 **Estimated time: 25–35 hrs (~2–2.5 weeks)**
 
-> **MVP status: DONE**, with one gap found 2026-12-20: nothing transitions a
-> session to `ongoing`/`completed`, so past sessions permanently consume cap
-> slots. Fixed as MUST-SHIP item B on Dec 22. See §0.1.
+> **MVP status: DONE.** The one gap found 2026-12-20 (nothing moved a session to
+> `ongoing`/`completed`, so past sessions kept using up cap slots) was closed by
+> B1/B2: `expire_sessions()` runs every 15 minutes via pg_cron. See §0.1.
 
 ### 1. Overview & Goal
 This is the highest-risk, least-fun phase, and it's worth front-loading it exactly because you're solo — if a cap check or an RLS policy is wrong, nobody else is going to catch it in review. Build every table, trigger, and RLS policy now so every later feature phase is just "wire UI to an already-working rule," not "invent the rule under deadline pressure."
@@ -222,9 +226,9 @@ Get a real user from "types their UTM email" to "lands on the feed, fully onboar
 ## Phase 4: Session Creation
 **Estimated time: 12–18 hrs (~1–1.5 weeks)**
 
-> **MVP status: ~80%, MUST SHIP — finishes Dec 23.** Remaining: trigger-error →
-> field-level mapping, cap-reached page state, eligible gender options, layout +
-> responsive pass. See [TODO.md](TODO.md) sections B and C.
+> **MVP status: DONE (Dec 26).** Tasks B3, B4 and C1–C3 in
+> [TODO.md](TODO.md). The redirect target after creating a session is still a
+> stub page; that is Phase 5's F2/G1.
 
 ### 1. Overview & Goal
 The form that everything else depends on. Mostly form-building work since the hard validation logic already lives in Phase 2's triggers — this phase is about surfacing those rejections as readable, field-level errors instead of generic failures.
@@ -253,7 +257,7 @@ The form that everything else depends on. Mostly form-building work since the ha
 ## Phase 5: Session Feed & Discovery
 **Estimated time: 12–18 hrs (~1–1.5 weeks)**
 
-> **MVP status: MUST SHIP (reduced).** Course filter only; no realtime spot
+> **MVP status: NEXT, MUST SHIP (reduced).** Tasks D1–G2. Course filter only; no realtime spot
 > counts (refetch-on-focus instead); 50-row cap instead of pagination. See §0.1.
 
 ### 1. Overview & Goal

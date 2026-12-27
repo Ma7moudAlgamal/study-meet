@@ -47,12 +47,17 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2026-12-21) — shipping to a fixed date
+## Current State (as of 2026-12-26) — shipping to a fixed date
 
 **MVP ships Thursday, January 8, 2027** (day before winter term). Feature freeze
 Jan 6. Real-student testing Jan 9–30 at 10–20 hrs/week. Budget to launch: ~88 h
 of must-ship work against ~93.5 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
+
+**Progress:** Phase 4 closed Dec 26, three days after plan. Phase 5 is next,
+starting at D1. About 70.5 h of work is left against ~71.5 h available, which
+already spends both buffer days and the catch-up day. The phase → task table is
+in `docs/MVP_PLAN.md` §3.
 
 Read `docs/TODO.md` and `docs/MVP_PLAN.md` before suggesting any work. The table below
 is a summary of them, not a second source of truth.
@@ -62,10 +67,10 @@ is a summary of them, not a second source of truth.
 | Phase | Status |
 |---|---|
 | 1 — UI/Design system | Done |
-| 2 — DB schema, triggers, RLS, RPCs | Done, bar one gap (session expiry, below) |
+| 2 — DB schema, triggers, RLS, RPCs | Done |
 | 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) |
-| 4 — Session creation | ~80% — closes Dec 23 |
-| 5 — Feed & discovery | **MUST SHIP, reduced** — course filter only, no realtime, 50-row cap |
+| 4 — Session creation | Done (Dec 26) |
+| 5 — Feed & discovery | **NEXT — MUST SHIP, reduced** — course filter only, no realtime, 50-row cap |
 | 6 — Joining & lifecycle | **MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 9–30) |
 | 8 — Trust & safety | **Split** — `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
@@ -74,20 +79,17 @@ is a summary of them, not a second source of truth.
 | 11 — Launch | Jan 8 |
 | 12 — Post-launch ops | Starts Jan 9 |
 
-### Known gaps found 2026-12-20 (all in `docs/TODO.md`)
+### Known gaps
 
-1. **No session expiry.** Nothing in any migration ever sets `status` to
-   `ongoing` or `completed` — no `pg_cron`, no scheduled function. But
-   `enforce_host_cap`, the overlap check and the total-cap check all filter on
-   `status IN ('upcoming','full','ongoing')`, so a past session consumes a cap
-   slot forever. Fixed as TODO item **B1** (Dec 22). The PRD §3.5 status table
-   assumes this works; the DB does not implement it.
-2. **`src/app/(app)/sessions/[sessionId]/page.tsx` is a one-line stub**, so the
-   post-creation redirect lands on `<h1>Session Page for Session ID: …</h1>`.
-   TODO item **F2**.
+- **`src/app/(app)/sessions/[sessionId]/page.tsx` is a one-line stub**, so the
+  post-creation redirect lands on `<h1>Session Page for Session ID: …</h1>`.
+  TODO items **F2** (data) and **G1** (layout), both Phase 5.
 
-The other gaps found that day (no sign-out, the starter root page, no error /
-loading / not-found boundaries) were closed by A1–A4 on Dec 21 (`730e2bb`).
+The other gaps found 2026-12-20 are closed: sign-out, root page and error /
+loading / not-found boundaries by A1–A4 (Dec 21), and session expiry by B1/B2
+(Dec 25). `expire_sessions()` runs every 15 minutes via pg_cron, so `status` can
+lag the clock by up to one run. Compare `starts_at` / `ends_at` with `now()`
+where it must be exact.
 
 ### Deliberately deferred — do not treat as oversights
 
@@ -136,9 +138,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, and host gender eligibility + `users` column lockdown (`20261219120000`). Next up: the session-expiry migration (TODO **B1**).
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), and session expiry via pg_cron (`20261222043433`).
 
-DB integration tests live in `scripts/db_tests.ts` — 14 groups, ~2,400 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 15 groups, ~2,700 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

@@ -24,10 +24,12 @@ Phase sequencing and hour estimates come from
 | Jan 5 catch-up day (unallocated) | 5.5 h |
 | **Slack beyond the 2 buffer days** | **0 h** |
 
+This is the original Dec 21 budget. For hours left as of today, see §3.
+
 Read that last line honestly: after cuts #1–#3 the plan has **two buffer days and
 one catch-up day, and nothing else**. The estimates assume the database layer
 genuinely works as tested, which is the plan's main bet — but it is a
-well-supported bet (2,408 lines / 14 test groups of DB integration tests already
+well-supported bet (2,669 lines / 15 test groups of DB integration tests already
 pass).
 
 **If you fall more than one full day behind, cut in this order** rather than
@@ -68,29 +70,64 @@ Roughly **62 h [ME] / 26 h [AI]** across the plan.
 
 ---
 
-## 3. Day-by-day
+## 3. Phases, progress and day-by-day
+
+### Which tasks belong to which phase
+
+Phase numbers are the ones in the
+[roadmap](StudyMeet-Solo-Dev-Roadmap.md). The day tables below carry the same
+number in their **Phase** column. Phases 7, 9 and 12 have no tasks before
+Jan 8.
+
+| Phase | Tasks | Est. | Planned | Status |
+|---|---|---|---|---|
+| Setup (no roadmap phase) | A1–A4 | 6 h | Dec 21 | ✅ Done Dec 21 |
+| 2 — Database (expiry gap) | B1, B2 | 3 h | Dec 22 | ✅ Done Dec 25 |
+| 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
+| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **← Next** |
+| 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | Not started |
+| 8 — Trust & safety (reduced) | G3, J3, K1 | 6 h | Dec 27 – Jan 1 | Not started |
+| 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 7 | Not started |
+| 11 — Launch | L1–L4, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
+| | **Total** | **87.5 h** (~88) | | **17 h done, 70.5 h left** |
+
+Phases 5 and 6 are one block of days each. Phase 8 is not: its three tasks sit
+inside other days (G3 on Dec 27, J3 on Dec 31, K1 on Jan 1).
+
+### Where we are — end of Dec 26
+
+Phase 4 closed three days after its planned Dec 23. The 17 h planned for
+Dec 24–26 (sections D, E, F) has not started.
+
+**70.5 h of work is left and about 71.5 h is available** (13 days × 5.5 h,
+Dec 27 – Jan 8), and that only works by using both buffer days and the Jan 5
+catch-up day. The day headings below are the **original** dates and have not
+been moved. This is past the "more than one full day behind" line in §1, so the
+cut list there applies: decide on it before Phase 5 gets far.
+
+### Day by day
 
 ### Mon Dec 21 — Unblock the repo and the app shell (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| A1 — Delete the starter root page (contains a racial slur at `page.tsx:31`, committed to a public repo); replace with a redirect. Fix `layout.tsx` metadata. | 1 h | AI |
-| A2 — App shell + nav (Feed · My Sessions · New Session) | 2 h | AI |
-| A3 — Sign-out (does not exist anywhere today) | 1.5 h | **ME** |
-| A4 — `error.tsx` / `not-found.tsx` / `loading.tsx` boundaries | 1.5 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| ✅ A1 — Delete the starter root page (contains a racial slur at `page.tsx:31`, committed to a public repo); replace with a redirect. Fix `layout.tsx` metadata. | Setup | 1 h | AI |
+| ✅ A2 — App shell + nav (Feed · My Sessions · New Session) | Setup | 2 h | AI |
+| ✅ A3 — Sign-out (does not exist anywhere today) | Setup | 1.5 h | **ME** |
+| ✅ A4 — `error.tsx` / `not-found.tsx` / `loading.tsx` boundaries | Setup | 1.5 h | AI |
 
 **Why first:** A1 is a public-repo liability. A3 gates everything else — without
-sign-out you cannot switch between the five test accounts, so no RLS work can be
+sign-out you could not switch between the five test accounts, so no RLS work can be
 verified.
 
 ### Tue Dec 22 — Session expiry + error mapping (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| B1 — `expire_sessions()` migration + schedule | 2 h | **ME** |
-| B2 — DB test group 15 (expiry frees cap slots) | 1 h | **ME** |
-| B3 — `src/lib/db-errors.ts`: 9 trigger messages → field + sentence | 2 h | **ME** |
-| B4 — Wire the map into the create form | 1 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| ✅ B1 — `expire_sessions()` migration + schedule | 2 | 2 h | **ME** |
+| ✅ B2 — DB test group 15 (expiry frees cap slots) | 2 | 1 h | **ME** |
+| ✅ B3 — `src/lib/db-errors.ts`: 9 trigger messages → field + sentence | 4 | 2 h | **ME** |
+| ✅ B4 — Wire the map into the create form | 4 | 1 h | **ME** |
 
 **Why early:** without B1, every tester's cap clogs with dead sessions within
 two weeks of launch, and it is a migration — you want it in the cloud DB well
@@ -98,46 +135,47 @@ before Jan 3.
 
 ### Wed Dec 23 — Finish Phase 4 (5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| C1 — Cap-reached panel on `/sessions/new` | 2 h | **ME** |
-| C2 — Eligible gender options only | 1 h | AI |
-| C3 — Create-session layout + responsive | 2 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| ✅ C1 — Cap-reached panel on `/sessions/new` | 4 | 2 h | **ME** |
+| ✅ C2 — Eligible gender options only | 4 | 1 h | AI |
+| ✅ C3 — Create-session layout + responsive | 4 | 2 h | AI |
 
-**Phase 4 closes here.** Everything after this is new surface.
+**Phase 4 closes here** (actually closed Dec 26). Everything after this is new
+surface.
 
 ### Thu Dec 24 — Feed data layer (5.5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| D1 — Feed query (upcoming, future `ends_at`, `starts_at ASC`, 50-row cap) | 3 h | **ME** |
-| D2 — Session types + status badge helper | 1.5 h | AI |
-| D3 — Feed empty state | 1 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| D1 — Feed query (upcoming, future `ends_at`, `starts_at ASC`, 50-row cap) | 5 | 3 h | **ME** |
+| D2 — Session types + status badge helper | 5 | 1.5 h | AI |
+| D3 — Feed empty state | 5 | 1 h | AI |
 
 ### Fri Dec 25 — Feed UI (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| E1 — `SessionCard` (no host name — detail page only) | 3 h | AI |
-| E2 — Feed list layout | 1.5 h | AI |
-| E3 — Feed loading + error states | 1.5 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| E1 — `SessionCard` (no host name — detail page only) | 5 | 3 h | AI |
+| E2 — Feed list layout | 5 | 1.5 h | AI |
+| E3 — Feed loading + error states | 5 | 1.5 h | AI |
 
 ### Sat Dec 26 — Filter + detail data (5.5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| F1 — Course filter **(cut #1 applied: course only)** | 2 h | AI |
-| F2 — Session detail data fetch (replaces the stub page) | 2 h | **ME** |
-| F3 — Session not-found page | 1 h | AI |
-| F4 — Join button disabled states | 0.5 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| F1 — Course filter **(cut #1 applied: course only)** | 5 | 2 h | AI |
+| F2 — Session detail data fetch (replaces the stub page) | 5 | 2 h | **ME** |
+| F3 — Session not-found page | 5 | 1 h | AI |
+| F4 — Join button disabled states | 5 | 0.5 h | AI |
 
 ### Sun Dec 27 — Detail layout + tester feedback (6.5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| G1 — Session detail layout | 3 h | AI |
-| G2 — Access-denied page (not a 404, no leak of why) | 1.5 h | **ME** |
-| G3 — "Report a problem" intake | 2 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| G1 — Session detail layout | 5 | 3 h | AI |
+| G2 — Access-denied page (not a 404, no leak of why) | 5 | 1.5 h | **ME** |
+| G3 — "Report a problem" intake | 8 | 2 h | AI |
 
 **Milestone:** browse → open a session works end to end. Good point to deploy a
 preview build and look at it on your phone.
@@ -149,36 +187,36 @@ second week is the hard one.
 
 ### Tue Dec 29 — Join (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| H1 — `joinSession` via the RPC, all exceptions mapped | 3 h | **ME** |
-| H2 — Join button: pending, optimistic, rollback | 3 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| H1 — `joinSession` via the RPC, all exceptions mapped | 6 | 3 h | **ME** |
+| H2 — Join button: pending, optimistic, rollback | 6 | 3 h | **ME** |
 
 ### Wed Dec 30 — Leave, freshness, host cancel (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| I1 — Leave action + confirm dialog | 2 h | **ME** |
-| I2 — Refetch on focus **(realtime cut to POST-MVP)** | 2 h | AI |
-| I3 — Host cancel, solo-host only **(cut #2: no remove-member)** | 2 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| I1 — Leave action + confirm dialog | 6 | 2 h | **ME** |
+| I2 — Refetch on focus **(realtime cut to POST-MVP)** | 6 | 2 h | AI |
+| I3 — Host cancel, solo-host only **(cut #2: no remove-member)** | 6 | 2 h | **ME** |
 
 ### Thu Dec 31 — Verify, My Sessions, suspended page (5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| J1 — Verify cancellation protection by direct API call | 1 h | **ME** |
-| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)** | 2 h | AI |
-| J3 — `/suspended` page | 2 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| J1 — Verify cancellation protection by direct API call | 6 | 1 h | **ME** |
+| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)** | 6 | 2 h | AI |
+| J3 — `/suspended` page | 8 | 2 h | AI |
 
 **Milestone:** the full core loop — sign up → find → join → leave — is complete.
 
 ### Fri Jan 1 — AUTH-9 + mobile (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| K1 — Suspension guard in `proxy.ts`; add `/sessions/**` to the matcher | 2 h | **ME** |
-| K2 — Mobile pass at 375px | 2 h | AI |
-| K3 — Tablet 768 + desktop 1280 | 2 h | AI |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| K1 — Suspension guard in `proxy.ts`; add `/sessions/**` to the matcher | 8 | 2 h | **ME** |
+| K2 — Mobile pass at 375px | 10 | 2 h | AI |
+| K3 — Tablet 768 + desktop 1280 | 10 | 2 h | AI |
 
 ### Sat Jan 2 — **BUFFER DAY**
 
@@ -186,20 +224,20 @@ No tasks. This is the one that absorbs the join/leave week overrunning.
 
 ### Sun Jan 3 — Production deploy prep (5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| L1 — Secret audit | 1 h | **ME** |
-| L2 — Vercel production env + build | 1.5 h | **ME** |
-| L3 — Migrations applied to cloud Supabase, replay verified | 1.5 h | **ME** |
-| L4 — Seed prod: UTM course catalog + `app_settings` | 1 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| L1 — Secret audit | 11 | 1 h | **ME** |
+| L2 — Vercel production env + build | 11 | 1.5 h | **ME** |
+| L3 — Migrations applied to cloud Supabase, replay verified | 11 | 1.5 h | **ME** |
+| L4 — Seed prod: UTM course catalog + `app_settings` | 11 | 1 h | **ME** |
 
 ### Mon Jan 4 — RLS verification (6 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| M1 — `npm run test:db` green against cloud, all 15 groups | 1 h | **ME** |
-| M2 — Gender/course visibility matrix through the real UI | 3 h | **ME** |
-| M3 — Admin leak check + suspension redirect check | 2 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| M1 — `npm run test:db` green against cloud, all 15 groups | 10 | 1 h | **ME** |
+| M2 — Gender/course visibility matrix through the real UI | 10 | 3 h | **ME** |
+| M3 — Admin leak check + suspension redirect check | 10 | 2 h | **ME** |
 
 The M2 matrix, run as five logins rather than five SQL queries:
 
@@ -221,19 +259,19 @@ Absorb anything that ran long. If nothing did, start POST-MVP item 1 on a branch
 
 ### Wed Jan 6 — **FEATURE FREEZE** + core QA (5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| N1 — Full core-flow pass, all five accounts | 5 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| N1 — Full core-flow pass, all five accounts | 10 | 5 h | **ME** |
 
 Sign up → magic link → onboarding → feed → create → browse → join → leave →
 solo-cancel, for each account. Log every defect. Fix only P0s today.
 
 ### Thu Jan 7 — Mobile QA + P0 fixes (5 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| O1 — Real-phone QA against the preview URL | 2.5 h | **ME** |
-| O2 — Fix P0s from Jan 6–7 | 2.5 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| O1 — Real-phone QA against the preview URL | 10 | 2.5 h | **ME** |
+| O2 — Fix P0s from Jan 6–7 | 10 | 2.5 h | **ME** |
 
 Test the magic-link round trip on an actual phone. A link that opens in a
 different browser than the one that requested it is the single most likely
@@ -241,11 +279,11 @@ launch-day failure, and devtools will not show it to you.
 
 ### Fri Jan 8 — **SHIP** (3 h)
 
-| Task | Est. | Who |
-|---|---|---|
-| P1 — Merge `dev` → `main`, confirm the Vercel deploy | 1 h | **ME** |
-| P2 — Live smoke test with a genuinely fresh UTM account | 1.5 h | **ME** |
-| P3 — Confirm Supabase backups; tag the release | 0.5 h | **ME** |
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| P1 — Merge `dev` → `main`, confirm the Vercel deploy | 11 | 1 h | **ME** |
+| P2 — Live smoke test with a genuinely fresh UTM account | 11 | 1.5 h | **ME** |
+| P3 — Confirm Supabase backups; tag the release | 11 | 0.5 h | **ME** |
 
 ---
 
