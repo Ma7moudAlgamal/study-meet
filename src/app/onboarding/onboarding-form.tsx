@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import type { Tables } from "@/database.types";
 
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import {
@@ -38,7 +39,7 @@ export default function OnboardingForm() {
     const data = Object.fromEntries(formData.entries());
     const firstName = data.first_name as string;
     const lastName = data.last_name as string;
-    const gender = data.gender as string;
+    const gender = data.gender as Tables<"users">["gender"];
     const ids = formData.getAll("course_ids") as string[];
 
     if (ids.length === 0) {

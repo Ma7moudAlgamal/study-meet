@@ -84,12 +84,12 @@ Jan 8.
 | Setup (no roadmap phase) | A1–A4 | 6 h | Dec 21 | ✅ Done Dec 21 |
 | 2 — Database (expiry gap) | B1, B2 | 3 h | Dec 22 | ✅ Done Dec 25 |
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
-| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **← Next** |
+| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **In progress** (D done, next E1) |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | Not started |
 | 8 — Trust & safety (reduced) | G3, J3, K1 | 6 h | Dec 27 – Jan 1 | Not started |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 7 | Not started |
 | 11 — Launch | L1–L4, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
-| | **Total** | **87.5 h** (~88) | | **17 h done, 70.5 h left** |
+| | **Total** | **87.5 h** (~88) | | **22.5 h done, 65 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its three tasks sit
 inside other days (G3 on Dec 27, J3 on Dec 31, K1 on Jan 1).
@@ -102,8 +102,8 @@ Dec 24–26 (sections D, E, F) has not started.
 **70.5 h of work is left and about 71.5 h is available** (13 days × 5.5 h,
 Dec 27 – Jan 8), and that only works by using both buffer days and the Jan 5
 catch-up day. The day headings below are the **original** dates and have not
-been moved. This is past the "more than one full day behind" line in §1, so the
-cut list there applies: decide on it before Phase 5 gets far.
+been moved. This is past the "more than one full day behind" line in §1.
+**Decision (Dec 26): cut nothing**, and catch up instead.
 
 ### Day by day
 
@@ -148,9 +148,9 @@ surface.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| D1 — Feed query (upcoming, future `ends_at`, `starts_at ASC`, 50-row cap) | 5 | 3 h | **ME** |
-| D2 — Session types + status badge helper | 5 | 1.5 h | AI |
-| D3 — Feed empty state | 5 | 1 h | AI |
+| ✅ D1 — Feed query (upcoming, future `starts_at`, `starts_at ASC`, 50-row cap) | 5 | 3 h | **ME** |
+| ✅ D2 — Session types + status badge helper | 5 | 1.5 h | AI |
+| ✅ D3 — Feed empty state | 5 | 1 h | AI |
 
 ### Fri Dec 25 — Feed UI (6 h)
 
@@ -205,7 +205,7 @@ second week is the hard one.
 | Task | Phase | Est. | Who |
 |---|---|---|---|
 | J1 — Verify cancellation protection by direct API call | 6 | 1 h | **ME** |
-| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)** | 6 | 2 h | AI |
+| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)**; then hide hosted + joined sessions from the feed | 6 | 2 h | AI |
 | J3 — `/suspended` page | 8 | 2 h | AI |
 
 **Milestone:** the full core loop — sign up → find → join → leave — is complete.

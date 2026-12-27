@@ -28,7 +28,7 @@ import {
 import { addMonths, format, startOfToday } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
 
-import { Course } from "@/types";
+import type { Course, NewSession } from "@/types";
 import { useState } from "react";
 
 import { Pattern, type SessionTimes } from "./time-picker";
@@ -147,19 +147,24 @@ export default function CreateSessionForm({
       return;
     }
 
-    const sessionData = {
+    // FormData values are untyped, so the casts below only tell TypeScript what
+    // the inputs offer. The database still validates every value.
+    const sessionData: NewSession = {
       title: formData.get("title") as string,
       course_id: formData.get("course_id") as string,
-      gender_preference: formData.get("gender_preference") as string,
+      gender_preference: formData.get(
+        "gender_preference",
+      ) as NewSession["gender_preference"],
       note: formData.get("note") as string,
       location: formData.get("location") as string,
       starts_at: startsAt,
       ends_at: endsAt,
       spots_total: spotsTotal,
       utm_booking_included: utmBooking,
-      booking_name: form_booking_name,
-      booking_building: form_booking_building,
-      booking_room: form_booking_room,
+      booking_name: form_booking_name as string | null,
+      booking_building:
+        form_booking_building as NewSession["booking_building"],
+      booking_room: form_booking_room as string | null,
       host_id: user.id,
     };
 

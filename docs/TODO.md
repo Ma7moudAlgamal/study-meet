@@ -17,8 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 26):** A, B and C done, which closes Phase 4. Next is D1, the
-start of Phase 5. Section dates are the original plan; work is about three days
+**Progress (Dec 27):** A, B and C done, which closes Phase 4. Phase 5 is
+under way: D is done, next is E1. Section dates are the original plan; work is about three days
 behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ---
@@ -97,15 +97,16 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ## D. Feed data layer — Dec 24 (5.5 h)
 
-- [ ] **D1 — Feed query (3 h) [ME]** · Phase 5
-      `study_sessions` where status is `upcoming` and `ends_at` is in the future,
+- [x] **D1 — Feed query (3 h) [ME]** · Phase 5
+      `study_sessions` where status is `upcoming` and `starts_at` is in the future
+      (not `ends_at`: `status` can lag by 15 min and started sessions can't be joined),
       sorted `starts_at ASC`, capped at 50 rows, joined to `courses`. RLS already
       scopes to enrolled courses and gender eligibility — query normally, do not
       re-filter in the client.
-- [ ] **D2 — Shared session types + status helper (1.5 h) [AI]** · Phase 5
+- [x] **D2 — Shared session types + status helper (1.5 h) [AI]** · Phase 5
       Extend `src/types.ts` with the session row shape; add a helper that derives
       the display badge (Upcoming / Full / Ongoing) from `status` + times.
-- [ ] **D3 — Feed empty state (1 h) [AI]** · Phase 5
+- [x] **D3 — Feed empty state (1 h) [AI]** · Phase 5
       "No upcoming sessions for your courses" + a create CTA.
 
 ---
@@ -114,7 +115,8 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 - [ ] **E1 — SessionCard component (3 h) [AI]** · Phase 5
       Course code, title, date/time rendered in `America/Toronto`, location,
-      spots remaining, status badge. **Do not show the host's first name** — that
+      spots remaining, status badge. Sessions the user hosts or has joined get a
+      "Hosting" / "Joined" badge (until J2 hides them). **Do not show the host's first name** — that
       is detail-page only per PRD §3.3.
 - [ ] **E2 — Feed list layout (1.5 h) [AI]** · Phase 5
       Wire the cards into a responsive list/grid.
@@ -211,6 +213,11 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 - [ ] **J2 — My Sessions (2 h) [AI]** · Phase 6
       `/sessions/mine` — a flat list of sessions the user hosts or has joined,
       reusing `SessionCard`.
+      **Same task: start hiding hosted and joined sessions from the feed.** Until
+      this page exists the feed shows them with a "Hosting" / "Joined" badge
+      (E1), because it is the only way back to them. Once My Sessions works,
+      exclude them from the feed query and drop the badge from the feed. Do not
+      hide them before this page ships.
       > **CUT → POST-MVP (cut #3):** the upcoming / past split. Flat list only.
 - [ ] **J3 — Suspended page (2 h) [AI]** · Phase 8
       `/suspended` — shows the reason, the end date (or that it is permanent),

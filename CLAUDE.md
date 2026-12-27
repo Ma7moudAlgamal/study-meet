@@ -159,6 +159,7 @@ DB integration tests live in `scripts/db_tests.ts` — 15 groups, ~2,700 lines, 
 npm run dev              # local dev server
 npm run seed:users       # seed test users
 npm run test:db          # run DB integration tests
+npm run gen:types        # regenerate src/database.types.ts; run after every migration
 npm run db:clean-users   # clean local test users
 ```
 

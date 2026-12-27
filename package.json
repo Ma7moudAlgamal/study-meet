@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "seed:users": "tsx scripts/seed-test-users.ts",
+    "gen:types": "supabase gen types typescript --local > src/database.types.ts",
     "test:db": "tsx scripts/db_tests.ts",
     "test:onboarding-migration": "tsx scripts/test-onboarding-migration.ts",
     "test:cloud-cleanup": "tsx scripts/cloud-cleanup.ts",
