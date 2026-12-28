@@ -367,6 +367,9 @@ isOneToOne: false
 "expire_sessions":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"get_session_host_name":
+{ Args: { "p_session_id": string }; Returns: string
+                           },
 "is_admin":
 { Args: { "check_user_id": string }; Returns: boolean
                            },

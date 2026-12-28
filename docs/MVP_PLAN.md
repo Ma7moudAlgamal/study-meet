@@ -84,12 +84,12 @@ Jan 8.
 | Setup (no roadmap phase) | A1–A4 | 6 h | Dec 21 | ✅ Done Dec 21 |
 | 2 — Database (expiry gap) | B1, B2 | 3 h | Dec 22 | ✅ Done Dec 25 |
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
-| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **In progress** (D done, next E1) |
+| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **In progress** (D, E, F done, next G1) |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | Not started |
 | 8 — Trust & safety (reduced) | G3, J3, K1 | 6 h | Dec 27 – Jan 1 | Not started |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 7 | Not started |
 | 11 — Launch | L1–L4, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
-| | **Total** | **87.5 h** (~88) | | **22.5 h done, 65 h left** |
+| | **Total** | **87.5 h** (~88) | | **34 h done, 53.5 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its three tasks sit
 inside other days (G3 on Dec 27, J3 on Dec 31, K1 on Jan 1).
@@ -156,18 +156,18 @@ surface.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| E1 — `SessionCard` (no host name — detail page only) | 5 | 3 h | AI |
-| E2 — Feed list layout | 5 | 1.5 h | AI |
-| E3 — Feed loading + error states | 5 | 1.5 h | AI |
+| ✅ E1 — `SessionCard` (no host name — detail page only) | 5 | 3 h | AI |
+| ✅ E2 — Feed list layout | 5 | 1.5 h | AI |
+| ✅ E3 — Feed loading + error states | 5 | 1.5 h | AI |
 
 ### Sat Dec 26 — Filter + detail data (5.5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| F1 — Course filter **(cut #1 applied: course only)** | 5 | 2 h | AI |
-| F2 — Session detail data fetch (replaces the stub page) | 5 | 2 h | **ME** |
-| F3 — Session not-found page | 5 | 1 h | AI |
-| F4 — Join button disabled states | 5 | 0.5 h | AI |
+| ✅ F1 — Course filter **(cut #1 applied: course only)** | 5 | 2 h | AI |
+| ✅ F2 — Session detail data fetch (replaces the stub page) | 5 | 2 h | **ME** |
+| ✅ F3 — Session not-found page | 5 | 1 h | AI |
+| ✅ F4 — Join button disabled states | 5 | 0.5 h | AI |
 
 ### Sun Dec 27 — Detail layout + tester feedback (6.5 h)
 
@@ -235,7 +235,7 @@ No tasks. This is the one that absorbs the join/leave week overrunning.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| M1 — `npm run test:db` green against cloud, all 15 groups | 10 | 1 h | **ME** |
+| M1 — `npm run test:db` green against cloud, all 16 groups | 10 | 1 h | **ME** |
 | M2 — Gender/course visibility matrix through the real UI | 10 | 3 h | **ME** |
 | M3 — Admin leak check + suspension redirect check | 10 | 2 h | **ME** |
 

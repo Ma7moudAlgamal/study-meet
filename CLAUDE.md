@@ -81,9 +81,8 @@ is a summary of them, not a second source of truth.
 
 ### Known gaps
 
-- **`src/app/(app)/sessions/[sessionId]/page.tsx` is a one-line stub**, so the
-  post-creation redirect lands on `<h1>Session Page for Session ID: …</h1>`.
-  TODO items **F2** (data) and **G1** (layout), both Phase 5.
+- **`src/app/(app)/sessions/[sessionId]/page.tsx` loads its data (F2) but has no
+  real layout yet.** That is TODO item **G1**, Phase 5.
 
 The other gaps found 2026-12-20 are closed: sign-out, root page and error /
 loading / not-found boundaries by A1–A4 (Dec 21), and session expiry by B1/B2
@@ -138,9 +137,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), and session expiry via pg_cron (`20261222043433`).
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), and the host's full name via `get_session_host_name()` (`20261228055200`). `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
 
-DB integration tests live in `scripts/db_tests.ts` — 15 groups, ~2,700 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 16 groups, ~2,800 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

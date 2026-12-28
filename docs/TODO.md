@@ -18,7 +18,7 @@ Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
 **Progress (Dec 27):** A, B and C done, which closes Phase 4. Phase 5 is
-under way: D is done, next is E1. Section dates are the original plan; work is about three days
+under way: D, E and F are done, next is G1. Section dates are the original plan; work is about three days
 behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ---
@@ -113,34 +113,38 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ## E. Feed UI — Dec 25 (6 h)
 
-- [ ] **E1 — SessionCard component (3 h) [AI]** · Phase 5
+- [x] **E1 — SessionCard component (3 h) [AI]** · Phase 5
       Course code, title, date/time rendered in `America/Toronto`, location,
       spots remaining, status badge. Sessions the user hosts or has joined get a
-      "Hosting" / "Joined" badge (until J2 hides them). **Do not show the host's first name** — that
+      "Hosting" / "Joined" badge (until J2 hides them). **Do not show the host's name** — that
       is detail-page only per PRD §3.3.
-- [ ] **E2 — Feed list layout (1.5 h) [AI]** · Phase 5
+- [x] **E2 — Feed list layout (1.5 h) [AI]** · Phase 5
       Wire the cards into a responsive list/grid.
-- [ ] **E3 — Feed loading + error states (1.5 h) [AI]** · Phase 5
+- [x] **E3 — Feed loading + error states (1.5 h) [AI]** · Phase 5
       Spinner while fetching; error panel with a retry button.
+      Already covered by A4's `(app)/loading.tsx` and `(app)/error.tsx`; checked
+      against the feed, no new code.
 
 ---
 
 ## F. Filter + session detail (part 1) — Dec 26 (5.5 h)
 
-- [ ] **F1 — Course filter (2 h) [AI]** · Phase 5
+- [x] **F1 — Course filter (2 h) [AI]** · Phase 5
       Dropdown sourced from the user's own `user_courses` only, never the full
       catalog. Updates results without a full page reload.
       > **CUT → POST-MVP (cut #1):** date-range filter, location-type filter,
       > spots filter, and the gender-preference override. Gender needs no UI at
       > all for the MVP — `sessions_select_policy` already hides ineligible
       > sessions at the DB layer.
-- [ ] **F2 — Session detail data fetch (2 h) [ME]** · Phase 5
-      Fetch the session, its course, the host's first name, and the current
+- [x] **F2 — Session detail data fetch (2 h) [ME]** · Phase 5
+      Fetch the session, its course, the host's full name, and the current
       user's membership state. Replaces the one-line stub at
       `src/app/(app)/sessions/[sessionId]/page.tsx`.
-- [ ] **F3 — Session not-found page (1 h) [AI]** · Phase 5
+      > RLS hides other students' `users` rows, so the host's name comes from
+      > `get_session_host_name()` (`20261228055200`, DB test group 16).
+- [x] **F3 — Session not-found page (1 h) [AI]** · Phase 5
       A real 404 for a session id that does not exist.
-- [ ] **F4 — Join button disabled states (0.5 h) [AI]** · Phase 5
+- [x] **F4 — Join button disabled states (0.5 h) [AI]** · Phase 5
       Full / already a member / you are the host. Still a stub action at this
       point — wired for real on Dec 29.
 
@@ -149,7 +153,7 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 ## G. Session detail (part 2) + tester feedback — Dec 27 (6.5 h)
 
 - [ ] **G1 — Session detail layout (3 h) [AI]** · Phase 5
-      Title, course, date/time, location, host first name, spots, gender
+      Title, course, date/time, location, host full name, spots, gender
       preference, note, status badge, and the UTM booking block when present.
       A `Full` session renders normally with a Full indicator and a disabled join
       button — it must not 404 or hide.
@@ -255,7 +259,8 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 - [ ] **L2 — Vercel production env (1.5 h) [ME]** · Phase 11
       Set production env vars, confirm `npm run build` succeeds on Vercel.
 - [ ] **L3 — Apply migrations to cloud Supabase (1.5 h) [ME]** · Phase 11
-      Verify they replay cleanly from scratch, including the new expiry migration.
+      Verify they replay cleanly from scratch, including the expiry and host-name migrations.
+      Check that `private` is not in the cloud project's exposed API schemas.
 - [ ] **L4 — Seed production (1 h) [ME]** · Phase 11
       Real UTM course catalog from `app-managment/utm_courses.csv`, plus the
       `app_settings` row (id=1) with the final caps you want testers to live
@@ -266,7 +271,7 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 ## M. RLS verification through the real UI — Jan 4 (6 h)
 
 - [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]** · Phase 10
-      All 15 groups green. The script currently refuses any non-local Supabase
+      All 16 groups green. The script currently refuses any non-local Supabase
       URL, so running it against cloud needs a deliberate change first.
 - [ ] **M2 — Gender/course visibility matrix in the UI (3 h) [ME]** · Phase 10
       Not the raw DB test — log in as each account and confirm the feed itself

@@ -3,17 +3,19 @@ import type { Tables, TablesInsert } from "@/database.types";
 /** The columns the create-session form sends to study_sessions. */
 export type NewSession = TablesInsert<"study_sessions">;
 
+/** How the viewer relates to a session. A host is also a member; host wins. */
+export type SessionRelationship = "host" | "member" | "none";
+
 export type SessionStatus = Tables<"study_sessions">["status"];
 
 /**
- * One session as the feed query returns it. Only what a session card needs:
- * no booking details, which belong on the session page.
+ * What SessionCard needs. A query that selects at least these columns can pass
+ * its rows straight in. No booking details: those belong on the session page.
  */
-export type FeedSession = Pick<
+export type SessionCardData = Pick<
     Tables<"study_sessions">,
     | "id"
     | "title"
-    | "host_id"
     | "status"
     | "starts_at"
     | "ends_at"

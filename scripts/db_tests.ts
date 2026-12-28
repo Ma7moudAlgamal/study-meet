@@ -2554,6 +2554,104 @@ async function runSessionExpiry(u: Record<string, UserHandle>) {
   );
 }
 
+/**
+ * Group 16 — Session Host Name
+ * TODO F2, migration 20261228055200_add_session_host_name.
+ *
+ * get_session_host_name() must give the host's full name to anyone who can see
+ * the session, and nothing to anyone who can't.
+ */
+async function testSessionHostName(u: Record<string, UserHandle>) {
+  section("16 · Session Host Name (get_session_host_name)");
+
+  // Earlier groups put the normal caps back; main() restores the originals.
+  await setCaps(99, 99);
+
+  const { data: carolProfile } = await admin
+    .from("users")
+    .select("first_name, last_name")
+    .eq("id", u.carol.userId)
+    .single();
+  const carolName = `${carolProfile?.first_name} ${carolProfile?.last_name}`;
+  const womenOnly = await makeSession(u.carol, {
+    starts_at: future(900),
+    ends_at: future(902),
+    gender_preference: "women_only",
+  });
+  const openToAll = await makeSession(u.carol, {
+    starts_at: future(910),
+    ends_at: future(912),
+  });
+  assert(
+    !!carolProfile && !!womenOnly.data && !!openToAll.data,
+    "Setup: Carol hosts a women-only and an open session",
+    womenOnly.error?.message ?? openToAll.error?.message,
+  );
+  if (!carolProfile || !womenOnly.data || !openToAll.data) return;
+
+  const hostName = (client: UserHandle["client"], sessionId: string) =>
+    client.rpc("get_session_host_name", { p_session_id: sessionId });
+  // Checks !error too: without it, a broken function would pass as "no name".
+  const getsNothing = (r: { data: unknown; error: unknown }) =>
+    !r.error && r.data === null;
+
+  const asHost = await hostName(u.carol.client, womenOnly.data.id);
+  assert(
+    asHost.data === carolName,
+    "Host gets their own full name",
+    asHost.error?.message,
+  );
+
+  const asEligible = await hostName(u.bob.client, openToAll.data.id);
+  assert(
+    asEligible.data === carolName,
+    "Another student who can see the session gets the host's full name",
+    asEligible.error?.message,
+  );
+
+  assert(
+    getsNothing(await hostName(u.bob.client, womenOnly.data.id)),
+    "Male student gets no name for a women-only session",
+  );
+  assert(
+    getsNothing(await hostName(u.sam.client, womenOnly.data.id)),
+    "'Prefer not to say' student gets no name for a women-only session",
+  );
+  assert(
+    getsNothing(await hostName(u.dana.client, openToAll.data.id)),
+    "Student not enrolled in the course gets no name",
+  );
+  assert(
+    getsNothing(await hostName(u.bob.client, crypto.randomUUID())),
+    "Unknown session id gives the same answer as a hidden session",
+  );
+
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const asAnon = await hostName(anonClient, openToAll.data.id);
+  assert(!!asAnon.error, "Anonymous caller cannot call get_session_host_name()");
+
+  // The helper has no access check, so the API must not expose it.
+  const direct = await u.bob.client
+    .schema("private")
+    .rpc("user_full_name", { p_user_id: u.carol.userId });
+  assert(
+    !!direct.error && direct.data === null,
+    "private.user_full_name() cannot be called through the API",
+  );
+
+  const { data: carolRow, error: carolRowErr } = await u.bob.client
+    .from("users")
+    .select("first_name, email, gender")
+    .eq("id", u.carol.userId);
+  assert(
+    !carolRowErr && carolRow?.length === 0,
+    "Students still can't read another student's row in users",
+    carolRowErr?.message,
+  );
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -2629,6 +2727,7 @@ async function main() {
     await testHostGenderEligibility(u);
     await testUserWriteLockdown(u);
     await testSessionExpiry(u);
+    await testSessionHostName(u);
   } finally {
     const { error: settingsRestoreError } = await admin
       .from("app_settings")
