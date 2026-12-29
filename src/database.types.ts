@@ -367,6 +367,11 @@ isOneToOne: false
 "expire_sessions":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"get_session_booking":
+{ Args: { "p_session_id": string }; Returns: {
+              "booking_name": string,"booking_room": string
+            }[]
+                           },
 "get_session_host_name":
 { Args: { "p_session_id": string }; Returns: string
                            },
@@ -378,6 +383,9 @@ isOneToOne: false
                            },
 "join_session":
 { Args: { "p_session_id": string }; Returns: undefined
+                           },
+"session_exists":
+{ Args: { "p_session_id": string }; Returns: boolean
                            }
           }
           Enums: {

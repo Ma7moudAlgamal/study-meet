@@ -1,4 +1,4 @@
-import type { Tables, TablesInsert } from "@/database.types";
+import type { Database, Tables, TablesInsert } from "@/database.types";
 
 /** The columns the create-session form sends to study_sessions. */
 export type NewSession = TablesInsert<"study_sessions">;
@@ -28,6 +28,17 @@ export type SessionCardData = Pick<
 > & {
     courses: Pick<Tables<"courses">, "course_code" | "course_title">;
 };
+
+/** What SessionDetails needs: the card's columns plus the booked building. */
+export type SessionDetailsData = SessionCardData &
+    Pick<Tables<"study_sessions">, "booking_building">;
+
+/**
+ * The members-only part of a booking. Students can't select these columns;
+ * they come from get_session_booking().
+ */
+export type SessionBooking =
+    Database["public"]["Functions"]["get_session_booking"]["Returns"][number];
 
 export interface Course {
     id: string;

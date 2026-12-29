@@ -1,16 +1,14 @@
 import Link from "next/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  Calendar03Icon,
-  CheckmarkCircle02Icon,
-  Clock01Icon,
-  Location01Icon,
-  SquareLock02Icon,
-  Video01Icon,
-} from "@hugeicons/core-free-icons";
+import { Calendar03Icon, Clock01Icon } from "@hugeicons/core-free-icons";
 import { buttonVariants } from "@/components/ui/button";
 import { SessionStatusBadge } from "@/components/sessions/session-status-badge";
-import { GENDER_PREFRENCES_LABELS } from "@/lib/constants";
+import {
+  CourseTag,
+  GenderTag,
+  RoomBookedTag,
+} from "@/components/sessions/session-tags";
+import { getLocationIcon } from "@/lib/session-location";
 import { getSessionBadge } from "@/lib/session-status";
 import { formatSessionTime } from "@/lib/session-time";
 import { cn } from "@/lib/utils";
@@ -21,9 +19,6 @@ type SessionCardProps = {
   /** The viewer's own link to this session, if any. Shown as a badge. */
   membership?: "Hosting" | "Joined" | null;
 };
-
-// Location is free text, so this only picks an icon. Never use it for logic.
-const LOOKS_ONLINE = /\b(online|zoom|teams|discord|google meet)\b|https?:\/\//i;
 
 // The host's name is left off on purpose: it's for the session page only
 // (PRD §3.3).
@@ -36,12 +31,10 @@ export function SessionCard({ session, membership }: SessionCardProps) {
     // `relative` anchors the button's ::after, which covers the whole card.
     <article className="relative flex h-full flex-col rounded-xl border bg-card p-5 text-card-foreground shadow-xs transition-shadow hover:shadow-md">
       <div className="flex items-start justify-between gap-2">
-        <span
+        <CourseTag
+          code={session.courses.course_code}
           title={session.courses.course_title}
-          className="inline-flex h-6 items-center rounded bg-slate-100 px-2 text-xs font-semibold text-slate-600"
-        >
-          {session.courses.course_code}
-        </span>
+        />
         <div className="flex flex-wrap justify-end gap-1.5">
           {membership && (
             <span className="inline-flex h-6 items-center rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground">
@@ -60,9 +53,7 @@ export function SessionCard({ session, membership }: SessionCardProps) {
       <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
         <Detail icon={Calendar03Icon}>{date}</Detail>
         <Detail icon={Clock01Icon}>{time}</Detail>
-        <Detail
-          icon={LOOKS_ONLINE.test(session.location) ? Video01Icon : Location01Icon}
-        >
+        <Detail icon={getLocationIcon(session.location)}>
           <span className="line-clamp-2">{session.location}</span>
         </Detail>
       </ul>
@@ -85,22 +76,9 @@ export function SessionCard({ session, membership }: SessionCardProps) {
       {(session.utm_booking_included ||
         session.gender_preference !== "open_to_all") && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {session.utm_booking_included && (
-            <Tag icon={CheckmarkCircle02Icon} className="bg-green-100 text-green-800">
-              Room booked
-            </Tag>
-          )}
+          {session.utm_booking_included && <RoomBookedTag />}
           {session.gender_preference !== "open_to_all" && (
-            <Tag
-              icon={SquareLock02Icon}
-              className={
-                session.gender_preference === "women_only"
-                  ? "bg-pink-100 text-pink-800"
-                  : "bg-indigo-100 text-indigo-800"
-              }
-            >
-              {GENDER_PREFRENCES_LABELS[session.gender_preference]}
-            </Tag>
+            <GenderTag preference={session.gender_preference} />
           )}
         </div>
       )}
@@ -139,28 +117,6 @@ function Detail({ icon, children }: { icon: Icon; children: React.ReactNode }) {
       />
       <span className="min-w-0 wrap-anywhere">{children}</span>
     </li>
-  );
-}
-
-function Tag({
-  icon,
-  className,
-  children,
-}: {
-  icon: Icon;
-  className: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1 rounded px-2 text-xs font-medium",
-        className,
-      )}
-    >
-      <HugeiconsIcon icon={icon} strokeWidth={2} aria-hidden className="size-3.5" />
-      {children}
-    </span>
   );
 }
 

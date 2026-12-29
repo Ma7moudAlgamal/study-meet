@@ -4,9 +4,6 @@ import { StatusPanel } from "@/components/status/status-panel";
 
 // Shown when the session page calls notFound(): an unknown id, or something
 // that isn't a valid id at all.
-//
-// Until G2 adds the access-denied page, it also covers sessions hidden by RLS,
-// so the text must not claim that the session doesn't exist.
 export default function SessionNotFound() {
   return (
     <StatusPanel

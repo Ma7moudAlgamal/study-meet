@@ -142,6 +142,10 @@ async function signInAs(
 // them at the end regardless of test outcomes.
 const createdSessionIds: string[] = [];
 
+// The study_sessions columns a student may read.
+const SESSION_COLUMNS =
+  "id, host_id, course_id, title, starts_at, ends_at, location, utm_booking_included, booking_building, spots_total, spots_remaining, gender_preference, note, status, created_at";
+
 async function makeSession(
   asUser: UserHandle,
   overrides: Record<string, unknown> = {},
@@ -162,7 +166,8 @@ async function makeSession(
   const { data, error } = await asUser.client
     .from("study_sessions")
     .insert({ ...base, ...overrides })
-    .select()
+    // Not select(): students can't read every column (see group 17).
+    .select(SESSION_COLUMNS)
     .single();
   if (data?.id) createdSessionIds.push(data.id);
   return { data, error };
@@ -2652,6 +2657,301 @@ async function testSessionHostName(u: Record<string, UserHandle>) {
   );
 }
 
+/**
+ * Group 17 — Booking Details Are Members-Only
+ * PRD §3.3, migration *_restrict_booking_details_to_members.
+ *
+ * booking_name and booking_room must reach members through
+ * get_session_booking(), and nobody else through any path.
+ */
+async function testBookingDetails(u: Record<string, UserHandle>) {
+  section("17 · Booking Details Are Members-Only (get_session_booking)");
+
+  await setCaps(99, 99);
+
+  const bookingFields = {
+    utm_booking_included: true,
+    booking_name: "Group 17 booking",
+    booking_room: "MN2130",
+    booking_building: "Library",
+  };
+  const booked = await makeSession(u.carol, {
+    starts_at: future(920),
+    ends_at: future(922),
+    ...bookingFields,
+  });
+  const womenOnly = await makeSession(u.carol, {
+    starts_at: future(930),
+    ends_at: future(932),
+    gender_preference: "women_only",
+    ...bookingFields,
+  });
+  const unbooked = await makeSession(u.carol, {
+    starts_at: future(940),
+    ends_at: future(942),
+  });
+  assert(
+    !!booked.data && !!womenOnly.data && !!unbooked.data,
+    "Setup: Carol hosts two booked sessions and one without a booking",
+    booked.error?.message ?? womenOnly.error?.message ?? unbooked.error?.message,
+  );
+  if (!booked.data || !womenOnly.data || !unbooked.data) return;
+  const bookedId = booked.data.id;
+
+  const getBooking = (client: UserHandle["client"], sessionId: string) =>
+    client.rpc("get_session_booking", { p_session_id: sessionId });
+  type Result = { data: unknown; error: { message: string } | null };
+  const getsBooking = ({ data, error }: Result) => {
+    const rows = data as { booking_name: string; booking_room: string }[] | null;
+    return (
+      !error &&
+      rows?.length === 1 &&
+      rows[0].booking_name === bookingFields.booking_name &&
+      rows[0].booking_room === bookingFields.booking_room
+    );
+  };
+  // Checks !error too: without it, a broken function would pass as "nothing".
+  const getsNothing = ({ data, error }: Result) =>
+    !error && Array.isArray(data) && data.length === 0;
+
+  // ── Through the function ──
+  const asHost = await getBooking(u.carol.client, bookedId);
+  assert(getsBooking(asHost), "Host gets the booking name and room", asHost.error?.message);
+
+  const beforeJoin = await getBooking(u.bob.client, bookedId);
+  assert(
+    getsNothing(beforeJoin),
+    "Classmate who hasn't joined gets nothing",
+    beforeJoin.error?.message,
+  );
+
+  const { error: joinErr } = await u.bob.client.rpc("join_session", {
+    p_session_id: bookedId,
+  });
+  assert(!joinErr, "Setup: Bob joins the booked session", joinErr?.message);
+  const afterJoin = await getBooking(u.bob.client, bookedId);
+  assert(
+    getsBooking(afterJoin),
+    "The same classmate gets the booking after joining",
+    afterJoin.error?.message,
+  );
+
+  const { error: leaveErr } = await u.bob.client
+    .from("session_members")
+    .delete()
+    .eq("session_id", bookedId)
+    .eq("user_id", u.bob.userId);
+  assert(!leaveErr, "Setup: Bob leaves again", leaveErr?.message);
+  assert(
+    getsNothing(await getBooking(u.bob.client, bookedId)),
+    "A member who left gets nothing",
+  );
+
+  assert(
+    getsNothing(await getBooking(u.bob.client, womenOnly.data.id)),
+    "Male student gets nothing for a women-only session",
+  );
+  assert(
+    getsNothing(await getBooking(u.dana.client, bookedId)),
+    "Student not enrolled in the course gets nothing",
+  );
+  assert(
+    getsNothing(await getBooking(u.carol.client, unbooked.data.id)),
+    "Session without a booking gives nothing, even to its host",
+  );
+
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const asAnon = await getBooking(anonClient, bookedId);
+  assert(!!asAnon.error, "Anonymous caller cannot call get_session_booking()");
+
+  const direct = await u.bob.client
+    .schema("private")
+    .rpc("session_booking", { p_session_id: bookedId });
+  assert(
+    !!direct.error && direct.data === null,
+    "private.session_booking() cannot be called through the API",
+  );
+
+  // ── Around the function ──
+  // 42501 = insufficient_privilege. Any other error would mean the query was
+  // wrong, not that access was denied.
+  for (const columns of ["booking_name", "booking_room", "*"]) {
+    const { error } = await u.bob.client
+      .from("study_sessions")
+      .select(columns)
+      .eq("id", bookedId);
+    assert(
+      error?.code === "42501",
+      `Selecting ${columns} from study_sessions is denied`,
+      error?.message ?? "query succeeded",
+    );
+  }
+
+  const { error: filterErr } = await u.bob.client
+    .from("study_sessions")
+    .select("id")
+    .eq("booking_room", bookingFields.booking_room);
+  assert(
+    filterErr?.code === "42501",
+    "Filtering by booking_room is denied, so it can't be guessed",
+    filterErr?.message ?? "query succeeded",
+  );
+
+  const { data: viaMembers, error: embedErr } = await u.carol.client
+    .from("session_members")
+    .select("study_sessions(booking_name)")
+    .eq("session_id", bookedId);
+  assert(
+    embedErr?.code === "42501",
+    "Reading booking_name through session_members is denied",
+    embedErr?.message ?? JSON.stringify(viaMembers),
+  );
+
+  const { data: visible, error: visibleErr } = await u.bob.client
+    .from("study_sessions")
+    .select("utm_booking_included, booking_building")
+    .eq("id", bookedId)
+    .single();
+  assert(
+    visible?.utm_booking_included === true &&
+      visible?.booking_building === "Library",
+    "Non-members still see that a room is booked, and the building",
+    visibleErr?.message,
+  );
+
+  const { error: editErr } = await u.carol.client
+    .from("study_sessions")
+    .update({ booking_room: "MN3100" })
+    .eq("id", bookedId);
+  const { data: edited } = await admin
+    .from("study_sessions")
+    .select("booking_room")
+    .eq("id", bookedId)
+    .single();
+  assert(
+    !editErr && edited?.booking_room === "MN3100",
+    "Host can still change the booking room",
+    editErr?.message ?? `got ${edited?.booking_room}`,
+  );
+}
+
+/**
+ * Group 18 — Session Exists
+ * TODO G2, migration 20261229100052_add_session_exists.
+ *
+ * session_exists() must say yes for a session that RLS hides, whatever the
+ * reason, and no for one that isn't there. The session itself must stay hidden.
+ */
+async function testSessionExists(u: Record<string, UserHandle>) {
+  section("18 · Session Exists (session_exists)");
+
+  await setCaps(99, 99);
+
+  const womenOnly = await makeSession(u.carol, {
+    starts_at: future(950),
+    ends_at: future(952),
+    gender_preference: "women_only",
+  });
+  const openToAll = await makeSession(u.carol, {
+    starts_at: future(960),
+    ends_at: future(962),
+  });
+  assert(
+    !!womenOnly.data && !!openToAll.data,
+    "Setup: Carol hosts a women-only and an open session",
+    womenOnly.error?.message ?? openToAll.error?.message,
+  );
+  if (!womenOnly.data || !openToAll.data) return;
+  const womenOnlyId = womenOnly.data.id;
+  const openToAllId = openToAll.data.id;
+
+  const sessionExists = (client: UserHandle["client"], sessionId: string) =>
+    client.rpc("session_exists", { p_session_id: sessionId });
+
+  // Both halves matter: the function says yes, and RLS still hides the row.
+  // Compares with === true so that returning anything more than a yes fails.
+  async function assertHiddenButExists(
+    user: UserHandle,
+    sessionId: string,
+    who: string,
+  ) {
+    const exists = await sessionExists(user.client, sessionId);
+    assert(
+      exists.data === true,
+      `${who}: gets true`,
+      exists.error?.message ?? `got ${JSON.stringify(exists.data)}`,
+    );
+    const { data: row, error } = await user.client
+      .from("study_sessions")
+      .select("id")
+      .eq("id", sessionId)
+      .maybeSingle();
+    assert(
+      !error && row === null,
+      `${who}: still can't read the session`,
+      error?.message,
+    );
+  }
+
+  // ── Hidden sessions ──
+  await assertHiddenButExists(
+    u.bob,
+    womenOnlyId,
+    "Male student, women-only session",
+  );
+  await assertHiddenButExists(
+    u.dana,
+    openToAllId,
+    "Student not enrolled in the course",
+  );
+
+  // Set directly, not through a suspensions row, so there is nothing to appeal
+  // or delete afterwards. finally: a failure must not leave Sam suspended.
+  try {
+    const { error: suspendErr } = await admin
+      .from("users")
+      .update({ is_suspended: true })
+      .eq("id", u.sam.userId);
+    assert(!suspendErr, "Setup: Sam is suspended", suspendErr?.message);
+    await assertHiddenButExists(u.sam, openToAllId, "Suspended student");
+  } finally {
+    const { error: restoreErr } = await admin
+      .from("users")
+      .update({ is_suspended: false })
+      .eq("id", u.sam.userId);
+    assert(!restoreErr, "Sam's suspension is lifted again", restoreErr?.message);
+  }
+
+  // ── Everything else ──
+  const visible = await sessionExists(u.bob.client, openToAllId);
+  assert(
+    visible.data === true,
+    "Student who can see the session gets true",
+    visible.error?.message,
+  );
+
+  const unknown = await sessionExists(u.bob.client, crypto.randomUUID());
+  assert(
+    !unknown.error && unknown.data === false,
+    "Unknown session id gives false",
+    unknown.error?.message ?? `got ${JSON.stringify(unknown.data)}`,
+  );
+
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const asAnon = await sessionExists(anonClient, openToAllId);
+  // 42501 = insufficient_privilege. Any other error, such as a missing
+  // function, would not mean that access was denied.
+  assert(
+    asAnon.error?.code === "42501",
+    "Anonymous caller cannot call session_exists()",
+    asAnon.error?.message ?? "call succeeded",
+  );
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -2728,6 +3028,8 @@ async function main() {
     await testUserWriteLockdown(u);
     await testSessionExpiry(u);
     await testSessionHostName(u);
+    await testBookingDetails(u);
+    await testSessionExists(u);
   } finally {
     const { error: settingsRestoreError } = await admin
       .from("app_settings")

@@ -1,6 +1,6 @@
 # StudyMeet — Product Requirements Document
 
-**Version:** 2.3 (Incorporates review feedback — supersedes v2.2, v2.1, v2.0, and v1.0)
+**Version:** 2.4 (Incorporates review feedback — supersedes v2.3, v2.2, v2.1, v2.0, and v1.0)
 **Document Owner:** Product & Engineering
 **Status:** Ready for Engineering Handoff
 
@@ -11,6 +11,8 @@
 **Changelog (v2.1 → v2.2):** Clarified that the admin-configurable session booking window applies to both the selected date and start time, is enforced by the database on creation and rescheduling, and does not retroactively alter existing sessions when changed.
 
 **Changelog (v2.2 → v2.3):** A session's gender preference is now fixed at creation and can no longer be edited by the host (removed from the editable-details list in §3.5.1 and from the significant-change notification in §3.10), so that no already-joined member can become ineligible for a session they are in. A user's own gender is now set once at onboarding and cannot be changed by the user afterward (§3.1, §3.7). Both rules are enforced at the database layer. Added an admin support action to correct a user's gender on request (§3.7.1), with a new `/admin/users` page, an audited `admin_set_user_gender` RPC that also removes the user from sessions they are no longer eligible for, and a matching email notification (§3.10).
+
+**Changelog (v2.3 → v2.4):** The booking name and exact room of a UTM booking are now shown only to the session's members (§3.2, §3.3), enforced at the database layer. Everyone else who can see the session still sees that a room is booked, and in which building.
 
 ---
 
@@ -155,7 +157,7 @@ Verified students holding an active `@mail.utoronto.ca` email address. No other 
 
 There is no "approval setting" field in v2.0 — request-to-join/host-approval has been removed (§3.4). Every session is instant-join, subject to eligibility and capacity.
 
-**UTM Booking Field Logic:** The "UTM booking included" checkbox and the Location field are independent — a session can be held at any preset location (or off-campus/online) regardless of whether an official UTM room reservation backs it. When the checkbox is checked, the form must not submit unless booking name, exact room, and building are all populated; the app does not verify these against UTM's booking system and does not link out to it either (no API integration, no link-out — see §5.5) — the fields are purely informational text displayed to prospective joiners so they know where to go.
+**UTM Booking Field Logic:** The "UTM booking included" checkbox and the Location field are independent — a session can be held at any preset location (or off-campus/online) regardless of whether an official UTM room reservation backs it. When the checkbox is checked, the form must not submit unless booking name, exact room, and building are all populated; the app does not verify these against UTM's booking system and does not link out to it either (no API integration, no link-out — see §5.5) — the fields are purely informational text so attendees know where to go. The building is shown to everyone who can see the session; the booking name and exact room are shown only to its members, once they have joined (§3.3).
 
 **Business Rules (Database-Enforced — see §5 and §6):**
 
@@ -227,6 +229,8 @@ There is no "spots available" filter — it would be redundant once `Full` sessi
 **Session Card (feed view):** course, date/time, location, spots remaining, optional note, status badge. The host's name is intentionally left off the card (it's unnecessary at browse time); it's still shown on the session detail page.
 
 **Session Detail Page (`/sessions/[id]`):** full session information (including the host's full name) + join action (§3.4) + (if a member) chat panel + (if the host) host controls (§3.5). A `Full` session is still fully reachable here via a direct link — the detail page shows the session as `Full` alongside all its other details and a disabled join action, rather than hiding or 404ing it.
+
+**Booking Detail Visibility:** A session's booking name and exact room must not be retrievable by anyone who is not currently a member of it, through any path — not the UI, not a direct Supabase query. Someone who leaves loses access again. This is enforced at the database layer with column privileges, not only hidden in the UI (see §5.3). The free-text Location field is not restricted, so a host who types a room number there shows it to everyone who can see the session.
 
 **Gender Visibility Enforcement:** "Women only" sessions must not be retrievable by male accounts, or by "Prefer not to say" accounts, through any path — not the feed UI, not a direct Supabase query, not a Realtime subscription. This is enforced as an RLS policy at the database layer, not only a UI filter (see §3.7, §5.3, §6.1).
 
@@ -702,6 +706,7 @@ All core business rules are enforced at the PostgreSQL layer, not merely in appl
 | `BEFORE INSERT OR UPDATE OF starts_at` trigger | `check_session_starts_in_future` | Rejects any session creation or edit where `starts_at <= NOW()`. |
 | Scheduled function (pg_cron, every 15 minutes) | `expire_sessions()` | Moves sessions to `ongoing` once `starts_at` passes and to `completed` once `ends_at` passes, so finished sessions stop counting toward the caps and overlap checks. `status` may lag the clock by up to one run; checks that must be exact compare `starts_at`/`ends_at` with `NOW()`. Not callable by app users. |
 | RPC (runs as the caller) | `get_session_host_name(session_id)` | Returns only the host's full name, for the session page. RLS on `study_sessions` applies, so a caller who can't see the session gets `NULL`. Reads `users` through `private.user_full_name()`, a `SECURITY DEFINER` helper in a schema the API doesn't expose. |
+| RPC (runs as the caller) | `get_session_booking(session_id)` | Returns the booking name and exact room, to members of the session only (§3.3); anyone else gets no rows. Students have no direct read access to those two `study_sessions` columns. RLS on `study_sessions` applies as well. Reads the columns through `private.session_booking()`, a `SECURITY DEFINER` helper that checks membership. |
 | `BEFORE UPDATE` trigger on `study_sessions` | `enforce_cancellation_protection` | Raises an exception if a direct cancellation is attempted while accepted member count > 1; the only paths to closing such a session are the host leaving (→ succession, or auto-close if no one remains) or the explicit "unable to proceed" recovery RPC, both of which bypass this trigger intentionally and log to `audit_log`. |
 | `SECURITY DEFINER` RPC | `admin_set_user_gender(user_id, new_gender, reason)` | The admin gender correction (§3.7.1). Rejects any caller without `is_admin = true` and any no-op change; updates `users.gender`; deletes the user's `session_members` rows for active/upcoming sessions they are no longer gender-eligible for (so `handle_host_departure` runs succession or dissolution as usual); writes one `audit_log` row and enqueues one notification row for the user, all in one transaction. |
 | `SECURITY DEFINER` RPC | `close_unworkable_session(session_id, reason)` | The recovery-path action (§3.5.4): validates the caller is the current host, sets `status = 'cancelled'` with `closure_reason`, writes an `audit_log` row, and enqueues notification rows for every current member. |

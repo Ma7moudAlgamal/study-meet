@@ -1,8 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
+import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { getSessionBadge } from "@/lib/session-status";
-import type { SessionRelationship } from "@/types";
+import type { SessionBooking, SessionRelationship } from "@/types";
 import { JoinButton } from "./join-button";
+import { SessionDetails } from "./session-details";
+import AccessDenied from "./access-denied";
 
 export default async function SessionPage({
   params,
@@ -39,7 +44,7 @@ export default async function SessionPage({
   const { data: session, error: sessionError } = await supabase
     .from("study_sessions")
     .select(
-      `id, title, host_id, status, courses(course_code, course_title), session_members(user_id), starts_at, ends_at, location, utm_booking_included, booking_name, booking_building, booking_room, spots_remaining, spots_total, gender_preference, note`,
+      `id, title, host_id, status, courses(course_code, course_title), session_members(user_id), starts_at, ends_at, location, utm_booking_included, booking_building, spots_remaining, spots_total, gender_preference, note`,
     )
     .eq("id", sessionId)
     .eq("session_members.user_id", user.id)
@@ -54,6 +59,13 @@ export default async function SessionPage({
   }
 
   if (!session) {
+    const {data: sessionExists, error: sessionExistsError} = await supabase.rpc("session_exists", {p_session_id: sessionId});
+    if (sessionExistsError) {
+      throw new Error("Failed to check if session exists " + sessionExistsError.message);
+    }
+    if (sessionExists) {
+      return <AccessDenied />;
+    }
     notFound();
   }
 
@@ -68,21 +80,70 @@ export default async function SessionPage({
     throw new Error("Failed to fetch host name " + hostNameError.message);
   }
 
+  // The generated type says string, but it's null if the session was deleted
+  // between the two queries.
+  if (hostName === null) {
+    notFound();
+  }
+
   const isHost = session.host_id === user.id;
   const isMember = session.session_members.length > 0;
   const relationship: SessionRelationship = isHost ? "host" : isMember ? "member" : "none";
 
+  // Only members may see the room and booking name. The database enforces that;
+  // checking here just skips a call that would return nothing.
+  let booking: SessionBooking | null = null;
+  if (session.utm_booking_included && relationship !== "none") {
+    const { data, error: bookingError } = await supabase
+      .rpc("get_session_booking", { p_session_id: session.id })
+      .maybeSingle();
+
+    if (bookingError) {
+      throw new Error("Failed to fetch booking details " + bookingError.message);
+    }
+    booking = data;
+  }
+
+  const status = getSessionBadge(session);
+  // The host takes one of the spots, so this counts them too.
+  const joinedCount = session.spots_total - session.spots_remaining;
+
   return (
-    // Rough on purpose: the real layout is G1.
-    <div className="p-4">
-      <h1>{session.title}</h1>
-      <p>{session.courses.course_code}</p>
-      <p>Host: {hostName}</p>
-      <p>Relationship: {relationship}</p>
-      <JoinButton
-        status={getSessionBadge(session)}
-        relationship={relationship}
-      />
+    <div className="flex-1 bg-slate-50">
+      <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-6">
+        <Link
+          href="/feed"
+          className="inline-flex items-center gap-1.5 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} aria-hidden className="size-4" />
+          Back to sessions
+        </Link>
+
+        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <SessionDetails
+            session={session}
+            status={status}
+            hostName={hostName}
+            booking={booking}
+          />
+
+          {/* What this viewer can do. Leave (I1) and cancel (I3) go here too. */}
+          <aside
+            aria-label="Your spot"
+            className="rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
+          >
+            <p>
+              <span className="block text-xl font-semibold">
+                {joinedCount} / {session.spots_total}
+              </span>
+              <span className="text-xs text-muted-foreground">people joined</span>
+            </p>
+            <div className="mt-4">
+              <JoinButton status={status} relationship={relationship} />
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

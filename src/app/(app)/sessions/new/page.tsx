@@ -63,7 +63,7 @@ export default async function CreateSessionPage() {
   // so this page and the trigger agree on when the cap is reached.
   const { count: sessionCount, error: sessionCountError } = await supabase
     .from("study_sessions")
-    .select("*", { count: "exact", head: true })
+    .select("id", { count: "exact", head: true })
     .eq("host_id", user.id)
     .in("status", ["upcoming", "full", "ongoing"]);
 
