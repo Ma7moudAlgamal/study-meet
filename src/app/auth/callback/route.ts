@@ -1,14 +1,15 @@
-import { NextResponse } from "next/server";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
+// Redirects use paths, not new URL(path, request.url): Next's dev server always
+// reports the host in request.url as localhost, which would send someone signing
+// in on bob.localhost to the wrong host, without their cookies.
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
 
   if (!code) {
-    return NextResponse.redirect(
-      new URL("/sign-in?error=missing_code", request.url),
-    );
+    redirect("/sign-in?error=missing_code");
   }
 
   // Create the Supabase server client
@@ -19,9 +20,7 @@ export async function GET(request: Request) {
 
   // Handle failure to exchange code for session
   if (error) {
-    return NextResponse.redirect(
-      new URL("/sign-in?error=authentication_failed", request.url),
-    );
+    redirect("/sign-in?error=authentication_failed");
   }
 
   const {
@@ -30,9 +29,7 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (userError || !user) {
-    return NextResponse.redirect(
-      new URL("/sign-in?error=user_not_found", request.url),
-    );
+    redirect("/sign-in?error=user_not_found");
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -42,11 +39,9 @@ export async function GET(request: Request) {
     .maybeSingle();
 
     if (profileError) {
-    return NextResponse.redirect(
-      new URL("/sign-in?error=profile_fetch_failed", request.url),
-    );
+    redirect("/sign-in?error=profile_fetch_failed");
   }
 
 
-  return NextResponse.redirect(new URL(!profile ?"/onboarding" : "/feed", request.url));
+  redirect(!profile ? "/onboarding" : "/feed");
 }
