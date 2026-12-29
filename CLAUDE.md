@@ -26,7 +26,7 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 | Question | Authority |
 |---|---|
-| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.3) — always authoritative |
+| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.4) — always authoritative |
 | **What ships by Jan 8 and in what order** | `docs/TODO.md` (ordered MUST-SHIP tasks) |
 | **When each task happens, and who writes it** | `docs/MVP_PLAN.md` (day-by-day Dec 21 → Jan 8) |
 | **Full-product scope, hour estimates, scope split** | `docs/StudyMeet-Solo-Dev-Roadmap.md` — see its §0.1 |
@@ -47,16 +47,15 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2026-12-26) — shipping to a fixed date
+## Current State (as of 2026-12-29) — shipping to a fixed date
 
 **MVP ships Thursday, January 8, 2027** (day before winter term). Feature freeze
 Jan 6. Real-student testing Jan 9–30 at 10–20 hrs/week. Budget to launch: ~88 h
 of must-ship work against ~93.5 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
-**Progress:** Phase 4 closed Dec 26, three days after plan. Phase 5 is next,
-starting at D1. About 70.5 h of work is left against ~71.5 h available, which
-already spends both buffer days and the catch-up day. The phase → task table is
+**Progress:** Phase 5 closed Dec 29. Next is Phase 6 (H1, H2), then the
+feedback page (G3a, G3b). About 52 h of work is left, with about 3 h of slack. The phase → task table is
 in `docs/MVP_PLAN.md` §3.
 
 Read `docs/TODO.md` and `docs/MVP_PLAN.md` before suggesting any work. The table below
@@ -70,10 +69,10 @@ is a summary of them, not a second source of truth.
 | 2 — DB schema, triggers, RLS, RPCs | Done |
 | 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) |
 | 4 — Session creation | Done (Dec 26) |
-| 5 — Feed & discovery | **NEXT — MUST SHIP, reduced** — course filter only, no realtime, 50-row cap |
-| 6 — Joining & lifecycle | **MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
+| 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
+| 6 — Joining & lifecycle | **NEXT — MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 9–30) |
-| 8 — Trust & safety | **Split** — `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
+| 8 — Trust & safety | **Split** — feedback page, `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
 | 10 — QA | Reduced to the Jan 4 RLS matrix + Jan 6–7 QA; full PRD checklist LATER |
 | 11 — Launch | Jan 8 |
@@ -81,12 +80,9 @@ is a summary of them, not a second source of truth.
 
 ### Known gaps
 
-- **`src/app/(app)/sessions/[sessionId]/page.tsx` loads its data (F2) but has no
-  real layout yet.** That is TODO item **G1**, Phase 5.
-
-The other gaps found 2026-12-20 are closed: sign-out, root page and error /
-loading / not-found boundaries by A1–A4 (Dec 21), and session expiry by B1/B2
-(Dec 25). `expire_sessions()` runs every 15 minutes via pg_cron, so `status` can
+The gaps found 2026-12-20 are closed: sign-out, root page and error /
+loading / not-found boundaries by A1–A4 (Dec 21), session expiry by B1/B2
+(Dec 25), and the session page by F2, G1 and G2 (Dec 29). `expire_sessions()` runs every 15 minutes via pg_cron, so `status` can
 lag the clock by up to one run. Compare `starts_at` / `ends_at` with `now()`
 where it must be exact.
 
@@ -100,7 +96,7 @@ remove-member, and the My Sessions upcoming/past split. Full list in
 `docs/MVP_PLAN.md` §4.
 
 **The trade-off being accepted:** shipping without a reporting UI means the only
-abuse path for three weeks is the "Report a problem" link → suspend by SQL → the
+abuse path for three weeks is the feedback page (G3) → suspend by SQL → the
 AUTH-9 middleware guard locks them out. That holds for ~20–40 classmates the user
 can reach directly, and stops holding if the app is shared wider. Gender
 enforcement itself is **not** deferred — it is live at the DB layer today.
@@ -137,9 +133,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), and the host's full name via `get_session_host_name()` (`20261228055200`). `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
 
-DB integration tests live in `scripts/db_tests.ts` — 16 groups, ~2,800 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 18 groups, ~3,070 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

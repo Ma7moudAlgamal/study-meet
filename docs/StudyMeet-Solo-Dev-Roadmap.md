@@ -47,14 +47,14 @@ Every remaining item is sorted into one of three buckets. Budget:
 | A ✅ | Repo/app unblock: remove the slur committed at `src/app/page.tsx:31`, real metadata, app shell + nav, **sign-out** (does not exist today), error/not-found/loading boundaries | 6 h | new |
 | B ✅ | **Session expiry** — `expire_sessions()` migration + schedule + DB tests. No migration ever sets `ongoing`/`completed`, yet the host-cap, total-cap and overlap triggers all filter on `status IN ('upcoming','full','ongoing')`, so past sessions consume cap slots forever | 3 h | **new — gap found 2026-12-20** |
 | B/C ✅ | Finish Phase 4: trigger-error → field-level mapping, cap-reached page state, eligible gender options, layout + responsive | 8 h | 4 |
-| D/E | Feed: query, `SessionCard`, empty/loading/error states, 50-row cap | 11.5 h | 5 |
-| F | Course filter only | 2 h | 5 |
-| F/G | Session detail page, access-denied page, 404 | 8 h | 5 |
+| D/E ✅ | Feed: query, `SessionCard`, empty/loading/error states, 50-row cap | 11.5 h | 5 |
+| F ✅ | Course filter only | 2 h | 5 |
+| F/G ✅ | Session detail page, access-denied page, 404 | 8 h | 5 |
 | H/I | Join via `join_session()` RPC, leave, refetch-on-focus | 10 h | 6 |
 | I/J | Solo-host cancel + verify cancellation protection | 3 h | 6 |
 | J | My Sessions (flat list) | 2 h | 6 |
 | J/K | `/suspended` page + **AUTH-9 suspension guard in `proxy.ts`** | 4 h | 8 |
-| G | "Report a problem" intake (tester feedback + abuse intake) | 2 h | new |
+| G | Feedback page in the app (tester feedback + abuse intake) | 5 h | new |
 | K | App-wide mobile/tablet/desktop pass | 4 h | 5/10 |
 | L | Production deploy: secret audit, Vercel env, cloud migrations, prod seed | 5 h | 11 |
 | M | RLS verified through the real UI with all five test accounts | 6 h | 10 |
@@ -257,7 +257,7 @@ The form that everything else depends on. Mostly form-building work since the ha
 ## Phase 5: Session Feed & Discovery
 **Estimated time: 12–18 hrs (~1–1.5 weeks)**
 
-> **MVP status: NEXT, MUST SHIP (reduced).** Tasks D1–G2. Course filter only; no realtime spot
+> **MVP status: DONE (Dec 29), reduced.** Tasks D1–G2. Course filter only; no realtime spot
 > counts (refetch-on-focus instead); 50-row cap instead of pagination. See §0.1.
 
 ### 1. Overview & Goal

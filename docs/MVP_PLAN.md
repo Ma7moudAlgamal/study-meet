@@ -4,7 +4,7 @@
 **Feature freeze:** Tuesday, January 6, 2027.
 **Testing window:** January 9–30, 2027, with real UTM students.
 
-**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.3).
+**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.4).
 Phase sequencing and hour estimates come from
 [StudyMeet-Solo-Dev-Roadmap.md](StudyMeet-Solo-Dev-Roadmap.md). The ordered task list is
 [TODO.md](TODO.md). This file is the schedule.
@@ -66,7 +66,7 @@ debug them live during the testing window.
 passes, form boilerplate, type definitions, empty/loading/error states, test
 scaffolding, config.
 
-Roughly **62 h [ME] / 26 h [AI]** across the plan.
+Roughly **64 h [ME] / 27 h [AI]** across the plan.
 
 ---
 
@@ -84,26 +84,26 @@ Jan 8.
 | Setup (no roadmap phase) | A1–A4 | 6 h | Dec 21 | ✅ Done Dec 21 |
 | 2 — Database (expiry gap) | B1, B2 | 3 h | Dec 22 | ✅ Done Dec 25 |
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
-| **5 — Feed & discovery** | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | **In progress** (D, E, F done, next G1) |
+| 5 — Feed & discovery | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | ✅ Done Dec 29 |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | Not started |
-| 8 — Trust & safety (reduced) | G3, J3, K1 | 6 h | Dec 27 – Jan 1 | Not started |
+| 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | Not started |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 7 | Not started |
-| 11 — Launch | L1–L4, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
-| | **Total** | **87.5 h** (~88) | | **34 h done, 53.5 h left** |
+| 11 — Launch | L1–L5, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
+| | **Total** | **90.5 h** (was 87.5) | | **38.5 h done, 52 h left** |
 
-Phases 5 and 6 are one block of days each. Phase 8 is not: its three tasks sit
-inside other days (G3 on Dec 27, J3 on Dec 31, K1 on Jan 1).
+Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
+inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 
-### Where we are — end of Dec 26
+### Where we are — Dec 29
 
-Phase 4 closed three days after its planned Dec 23. The 17 h planned for
-Dec 24–26 (sections D, E, F) has not started.
+Phase 5 closed two days after its planned Dec 27. Next is H1.
 
-**70.5 h of work is left and about 71.5 h is available** (13 days × 5.5 h,
-Dec 27 – Jan 8), and that only works by using both buffer days and the Jan 5
-catch-up day. The day headings below are the **original** dates and have not
-been moved. This is past the "more than one full day behind" line in §1.
-**Decision (Dec 26): cut nothing**, and catch up instead.
+**52 h of work is left and about 55 h is available** (10 days × 5.5 h,
+Dec 30 – Jan 8), plus whatever is left of Dec 29. That counts the Jan 2 buffer
+day and the Jan 5 catch-up day as working days, so there is about 3 h of slack.
+The feedback page (G3) took 3 h of it. The day headings below are the
+**original** dates and have not been moved. The Dec 26 decision to cut nothing
+still stands; if work slips further, use the cut list in §1.
 
 ### Day by day
 
@@ -169,13 +169,12 @@ surface.
 | ✅ F3 — Session not-found page | 5 | 1 h | AI |
 | ✅ F4 — Join button disabled states | 5 | 0.5 h | AI |
 
-### Sun Dec 27 — Detail layout + tester feedback (6.5 h)
+### Sun Dec 27 — Detail layout (4.5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| G1 — Session detail layout | 5 | 3 h | AI |
-| G2 — Access-denied page (not a 404, no leak of why) | 5 | 1.5 h | **ME** |
-| G3 — "Report a problem" intake | 8 | 2 h | AI |
+| ✅ G1 — Session detail layout | 5 | 3 h | AI |
+| ✅ G2 — Access-denied page (not a 404, no leak of why) | 5 | 1.5 h | **ME** |
 
 **Milestone:** browse → open a session works end to end. Good point to deploy a
 preview build and look at it on your phone.
@@ -191,6 +190,15 @@ second week is the hard one.
 |---|---|---|---|
 | H1 — `joinSession` via the RPC, all exceptions mapped | 6 | 3 h | **ME** |
 | H2 — Join button: pending, optimistic, rollback | 6 | 3 h | **ME** |
+
+**After H2: feedback page (5 h).** Moved here from Dec 27 and changed on Dec 29
+from an external form to a page in the app. It has no day of its own, so it uses
+buffer time.
+
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| G3a — `feedback` table: submit-only access, cooldown in the DB | 8 | 2 h | **ME** |
+| G3b — `/feedback` page, form, DB tests, fallback form link | 8 | 3 h | AI |
 
 ### Wed Dec 30 — Leave, freshness, host cancel (6 h)
 
@@ -227,15 +235,16 @@ No tasks. This is the one that absorbs the join/leave week overrunning.
 | Task | Phase | Est. | Who |
 |---|---|---|---|
 | L1 — Secret audit | 11 | 1 h | **ME** |
-| L2 — Vercel production env + build | 11 | 1.5 h | **ME** |
+| L2 — Vercel production env + build, cloud auth Site URL + redirect URLs | 11 | 1.5 h | **ME** |
 | L3 — Migrations applied to cloud Supabase, replay verified | 11 | 1.5 h | **ME** |
 | L4 — Seed prod: UTM course catalog + `app_settings` | 11 | 1 h | **ME** |
+| L5 — Roll back the local multi-user setup (`*.localhost`), once testing is on cloud | 11 | 5 min | **ME** |
 
 ### Mon Jan 4 — RLS verification (6 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| M1 — `npm run test:db` green against cloud, all 16 groups | 10 | 1 h | **ME** |
+| M1 — `npm run test:db` green against cloud, all 18 groups | 10 | 1 h | **ME** |
 | M2 — Gender/course visibility matrix through the real UI | 10 | 3 h | **ME** |
 | M3 — Admin leak check + suspension redirect check | 10 | 2 h | **ME** |
 
@@ -307,6 +316,10 @@ launch-day failure, and devtools will not show it to you.
     `/admin/settings`
 11. Polish: empty-state illustrations, animations, skeletons, profile page
 12. Uptime monitoring
+13. **Share session button** on the session page: copy the link, or the phone's
+    share menu. Only students who may see the session can open it; anyone else
+    gets the access-denied page. It also needs sign-in to return people to the
+    link they opened, because everyone lands on the feed today.
 
 ### LATER — after Jan 30
 
@@ -317,7 +330,7 @@ launch-day failure, and devtools will not show it to you.
 ### The trade-off you are accepting
 
 Shipping without the reporting UI means that, for three weeks, the only abuse
-path is: a tester reports a problem through the `G3` link → you suspend the
+path is: a tester reports a problem through the `G3` feedback page → you suspend the
 account by SQL → the `K1` middleware guard locks them out. That is defensible
 for roughly 20–40 classmates you can reach directly. **It stops being
 defensible the moment the app is shared beyond channels you personally control.**
@@ -355,7 +368,8 @@ sessions; twenty users across four large first-year courses produces real ones.
 
 **Collecting feedback.**
 
-- The `G3` intake form is the primary channel. Review it daily in week 1.
+- The `feedback` table (`G3`) is the primary channel. Nothing notifies you of new
+  rows, so read it daily in week 1. Check the fallback form too.
 - Keep a running `docs/FEEDBACK.md` with one line per report: date, account,
   what they expected, what happened. Triage weekly into P0 / P1 / backlog.
 - Watch Supabase logs and Vercel function logs daily for the first week —
@@ -379,6 +393,7 @@ Do not start POST-MVP features in week 1.
 | 6 | Remaining filters + My Sessions split (cuts #1 and #3) | 4 h | Cheap; do them when feed volume makes them matter. |
 | 7 | Host remove-member (cut #2) | 3 h | Only needed once there is a real incident. |
 | 8 | Suspension/appeals UI + admin console (Phases 8–9) | 20–30 h | Required before any genuinely public launch. |
+| 9 | Share session button | 2–3 h | Small, and helps sessions fill. Move it up if testers are already pasting links into group chats. |
 
 Reassess the order at the end of week 1 against what testers actually hit. This
 list is a prior, not a commitment — the point of a three-week testing window is

@@ -17,8 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 27):** A, B and C done, which closes Phase 4. Phase 5 is
-under way: D, E and F are done, next is G1. Section dates are the original plan; work is about three days
+**Progress (Dec 29):** A–F, G1 and G2 done, which closes Phases 4 and 5. Next is
+Phase 6 (H1, H2), then the feedback page (G3a, G3b). Section dates are the original plan; work is about three days
 behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ---
@@ -150,23 +150,18 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ---
 
-## G. Session detail (part 2) + tester feedback — Dec 27 (6.5 h)
+## G. Session detail (part 2) — Dec 27 (4.5 h)
 
-- [ ] **G1 — Session detail layout (3 h) [AI]** · Phase 5
+- [x] **G1 — Session detail layout (3 h) [AI]** · Phase 5
       Title, course, date/time, location, host full name, spots, gender
       preference, note, status badge, and the UTM booking block when present.
       A `Full` session renders normally with a Full indicator and a disabled join
       button — it must not 404 or hide.
-- [ ] **G2 — Access-denied page (1.5 h) [ME]** · Phase 5
+- [x] **G2 — Access-denied page (1.5 h) [ME]** · Phase 5
       When RLS hides a session (wrong course, wrong gender, suspended), show a
       dedicated "You don't have access to this session" page — not a 404, and not
       a leak of why.
-- [ ] **G3 — "Report a problem" intake (2 h) [AI]** · Phase 8
-      A link in the app shell that opens a feedback form (Google Form or a
-      `mailto:` with the current page/session prefilled). This is the only
-      tester-feedback and abuse-intake path shipping on Jan 8, since the
-      reporting UI is POST-MVP — see the trade-off note in
-      [MVP_PLAN.md](MVP_PLAN.md).
+- **G3** moved to after H2 on Dec 29, as a feedback page inside the app.
 
 ---
 
@@ -185,6 +180,30 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 - [ ] **H2 — Join button wiring (3 h) [ME]** · Phase 6
       Pending state, optimistic spot decrement, rollback on failure, success
       → membership view.
+
+### After H2: feedback page (5 h)
+
+A `/feedback` page for signed-in students, saved to the database. Chosen over a
+Google Form because the sender is known for certain, which matters when a report
+can lead to a suspension. It is the only tester-feedback and abuse-intake path
+shipping on Jan 8, since the reporting UI is POST-MVP (see the trade-off note in
+[MVP_PLAN.md](MVP_PLAN.md)). Keep it to a type, a message and the page they came
+from: no screenshots, statuses or admin screen.
+
+- [ ] **G3a — Feedback migration (2 h) [ME]** · Phase 8
+      New `feedback` table: user id, type (bug / someone's behaviour / other),
+      message, page, time. `reports` can't be reused: it needs a reported user
+      who shares a session with the reporter.
+      Store only the user id, not name, email, gender or courses. Students can
+      add their own rows and read none. A short cooldown between submissions,
+      enforced by the database.
+- [ ] **G3b — Feedback page, form and tests (3 h) [AI]** · Phase 8
+      The page and form, a clear message when the cooldown applies, and a DB test
+      group for G3a. Point the account menu's "Report a problem" at `/feedback`
+      with the current page filled in, and add the feature to the PRD.
+      `NEXT_PUBLIC_FEEDBACK_URL` (`src/lib/feedback-url.ts`) then becomes the
+      fallback form, linked from the sign-in and error pages for when the app
+      itself is what's broken.
 
 ---
 
@@ -256,8 +275,14 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
       inlined anywhere in `src/`, and that `SUPABASE_SERVICE_ROLE_KEY` appears
       only in `scripts/` and in Vercel's server-side env — never behind a
       `NEXT_PUBLIC_` prefix.
-- [ ] **L2 — Vercel production env (1.5 h) [ME]** · Phase 11
+- [ ] **L2 — Vercel production env + cloud auth URLs (1.5 h) [ME]** · Phase 11
       Set production env vars, confirm `npm run build` succeeds on Vercel.
+      Include `NEXT_PUBLIC_FEEDBACK_URL`, the fallback feedback form (G3b).
+      In the cloud Supabase dashboard (Authentication → URL Configuration), set
+      the Site URL to the production address and add its `/auth/callback` to the
+      redirect URLs. Add the Vercel preview address too, since O1 tests on it.
+      `supabase/config.toml` only covers local. Without this, magic links send
+      testers to the wrong place. Check it by signing in once with a real email.
 - [ ] **L3 — Apply migrations to cloud Supabase (1.5 h) [ME]** · Phase 11
       Verify they replay cleanly from scratch, including the expiry and host-name migrations.
       Check that `private` is not in the cloud project's exposed API schemas.
@@ -265,13 +290,21 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
       Real UTM course catalog from `app-managment/utm_courses.csv`, plus the
       `app_settings` row (id=1) with the final caps you want testers to live
       under.
+- [ ] **L5 — Roll back the local multi-user setup (5 min) [ME]** · Phase 11
+      Do this once testing has moved to cloud with real emails. In
+      `supabase/config.toml`, remove `http://*.localhost:3000/auth/callback`
+      from `additional_redirect_urls`, and the TEMPORARY comment above it. It is
+      there so each tab can be a different user (`bob.localhost:3000`,
+      `carol.localhost:3000`). Never add it to the cloud project's redirect URLs.
+      Keep the path-only redirects in `src/app/auth/callback/route.ts`; those are
+      not temporary.
 
 ---
 
 ## M. RLS verification through the real UI — Jan 4 (6 h)
 
 - [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]** · Phase 10
-      All 16 groups green. The script currently refuses any non-local Supabase
+      All 18 groups green. The script currently refuses any non-local Supabase
       URL, so running it against cloud needs a deliberate change first.
 - [ ] **M2 — Gender/course visibility matrix in the UI (3 h) [ME]** · Phase 10
       Not the raw DB test — log in as each account and confirm the feed itself
