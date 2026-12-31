@@ -1131,17 +1131,52 @@ async function testJoinSession(u: Record<string, UserHandle>) {
     );
     assert(s?.status === "full", "Status becomes 'full' at capacity");
 
-    // Duplicate join rejected
+    // Duplicate join rejected. Carol's own join filled the session, so this also
+    // checks that she's told she's a member rather than that it's full.
     const { error: dupErr } = await u.carol.client.rpc("join_session", {
       p_session_id: openSession.id,
     });
-    assert(!!dupErr, "Duplicate join rejected");
+    assert(
+      !!dupErr?.message.includes("already a member"),
+      "Duplicate join of a full session says already a member",
+      dupErr?.message ?? "join succeeded",
+    );
 
     // Session is full — sam can't join even though eligible
     const { error: fullErr } = await u.sam.client.rpc("join_session", {
       p_session_id: openSession.id,
     });
-    assert(!!fullErr, "Join rejected when session is full");
+    assert(
+      !!fullErr?.message.includes("Session is full"),
+      "Join rejected when session is full",
+      fullErr?.message ?? "join succeeded",
+    );
+
+    // Same check once the session has started. enforce_session_future blocks
+    // moving starts_at into the past, so change the status instead.
+    const { error: startErr } = await admin
+      .from("study_sessions")
+      .update({ status: "ongoing" })
+      .eq("id", openSession.id);
+    assert(!startErr, "Setup: session marked as ongoing", startErr?.message);
+
+    const { error: startedDupErr } = await u.carol.client.rpc("join_session", {
+      p_session_id: openSession.id,
+    });
+    assert(
+      !!startedDupErr?.message.includes("already a member"),
+      "Duplicate join of a started session says already a member",
+      startedDupErr?.message ?? "join succeeded",
+    );
+
+    const { error: startedErr } = await u.sam.client.rpc("join_session", {
+      p_session_id: openSession.id,
+    });
+    assert(
+      !!startedErr?.message.includes("Session is not active"),
+      "Non-member cannot join a started session",
+      startedErr?.message ?? "join succeeded",
+    );
   }
 
   // Carol (female) hosts a women_only session for CSC207. A male host is no

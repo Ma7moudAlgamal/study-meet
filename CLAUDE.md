@@ -50,12 +50,12 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 ## Current State (as of 2026-12-30) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 58 h of must-ship
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 52 h of must-ship
 work is left against ~60.5 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
-**Progress:** Phase 5 closed Dec 29. Next is Phase 6 (H1, H2), then the
-feedback page (G3a, G3b). Domain, Resend and sign-in codes (Q1–Q4) come on
+**Progress:** Phase 5 closed Dec 29; joining (H1, H2) is done, Dec 30. Next is the
+feedback page (G3a, G3b), then the rest of Phase 6 (I1–J2). Domain, Resend and sign-in codes (Q1–Q4) come on
 Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
 blockers: Supabase's built-in email only reaches members of the Supabase project.
 The phase → task table is in `docs/MVP_PLAN.md` §3.
@@ -72,7 +72,7 @@ is a summary of them, not a second source of truth.
 | 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) and sign-in codes (Q3) |
 | 4 — Session creation | Done (Dec 26) |
 | 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
-| 6 — Joining & lifecycle | **NEXT — MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
+| 6 — Joining & lifecycle | **IN PROGRESS — MUST SHIP, reduced** — join done; leave/solo-cancel/My Sessions; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 11–30) |
 | 8 — Trust & safety | **Split** — feedback page, `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
@@ -135,9 +135,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`), and `join_session()` checking membership before "full" (`20261229144318`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
 
-DB integration tests live in `scripts/db_tests.ts` — 18 groups, ~3,070 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 18 groups, ~3,100 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

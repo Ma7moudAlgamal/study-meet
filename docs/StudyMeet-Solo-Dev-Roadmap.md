@@ -99,8 +99,8 @@ and 6 in the POST-MVP list, and are marked at their task sites in
 | 2 — DB schema, triggers, RLS, RPCs | **Done** (session-expiry gap closed by B1/B2, Dec 25) |
 | 3 — Auth & onboarding | **Done** (AUTH-9 suspension guard and sign-in codes outstanding → MUST-SHIP) |
 | 4 — Session creation | **Done** (Dec 26) |
-| 5 — Feed & discovery | **NEXT — MUST SHIP**, reduced (course filter only, no realtime, 50-row cap) |
-| 6 — Joining & lifecycle | **MUST SHIP**, reduced (no host edit, no remove-member) |
+| 5 — Feed & discovery | **Done** (Dec 29), reduced (course filter only, no realtime, 50-row cap) |
+| 6 — Joining & lifecycle | **IN PROGRESS — MUST SHIP**, joining done Dec 30, reduced (no host edit, no remove-member) |
 | 7 — In-session chat | **POST-MVP** |
 | 8 — Trust & safety | **Split:** `/suspended` + AUTH-9 guard MUST SHIP; reporting, warnings, appeals POST-MVP |
 | 9 — Admin console | **POST-MVP** (`/admin/users` → LATER) |

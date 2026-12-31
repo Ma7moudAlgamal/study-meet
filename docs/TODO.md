@@ -17,8 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 29):** A–F, G1 and G2 done, which closes Phases 4 and 5. Next is
-Phase 6 (H1, H2), then the feedback page (G3a, G3b). Section dates up to Jan 2 are
+**Progress (Dec 30):** A–F, G1, G2, H1 and H2 done. Phases 4 and 5 are closed. Next is
+the feedback page (G3a, G3b), then the rest of Phase 6 (I1–J2). Section dates up to Jan 2 are
 the original plan and work is about three days behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
@@ -174,13 +174,16 @@ match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ## H. Join — Dec 29 (6 h)
 
-- [ ] **H1 — joinSession action (3 h) [ME]** · Phase 6
+- [x] **H1 — joinSession action (3 h) [ME]** · Phase 6
       Call the `join_session(p_session_id UUID)` RPC. A direct
       `INSERT INTO session_members` is intentionally blocked by RLS — do not add
       an INSERT policy. Map every `RAISE EXCEPTION` the RPC can throw (session
       full, duplicate join, not enrolled, schedule conflict, total cap, women-only,
       men-only, suspended, not active) to a specific user-facing message.
-- [ ] **H2 — Join button wiring (3 h) [ME]** · Phase 6
+      > Women-only and men-only share one neutral message, so it doesn't say why.
+      > Migration `20261229144318` makes the RPC check membership before "full".
+      > It is on the local database only until L3.
+- [x] **H2 — Join button wiring (3 h) [ME]** · Phase 6
       Pending state, optimistic spot decrement, rollback on failure, success
       → membership view.
 

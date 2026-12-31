@@ -5,7 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { getSessionBadge } from "@/lib/session-status";
 import type { SessionBooking, SessionRelationship } from "@/types";
-import { JoinButton } from "./join-button";
+import { JoinPanel } from "./join-panel";
 import { SessionDetails } from "./session-details";
 import AccessDenied from "./access-denied";
 
@@ -132,15 +132,13 @@ export default async function SessionPage({
             aria-label="Your spot"
             className="rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
           >
-            <p>
-              <span className="block text-xl font-semibold">
-                {joinedCount} / {session.spots_total}
-              </span>
-              <span className="text-xs text-muted-foreground">people joined</span>
-            </p>
-            <div className="mt-4">
-              <JoinButton status={status} relationship={relationship} />
-            </div>
+            <JoinPanel
+              sessionId={session.id}
+              status={status}
+              relationship={relationship}
+              joinedCount={joinedCount}
+              spotsTotal={session.spots_total}
+            />
           </aside>
         </div>
       </div>

@@ -87,7 +87,7 @@ export function SessionCard({ session, membership }: SessionCardProps) {
       <div className="mt-auto pt-4">
         <Link
           href={`/sessions/${session.id}`}
-          aria-label={`${canJoin ? "Join Session" : "View Session"}: ${session.title}`}
+          aria-label={`View Session: ${session.title}`}
           className={cn(
             buttonVariants({ variant: canJoin ? "default" : "outline", size: "lg" }),
             "w-full rounded-lg font-semibold after:absolute after:inset-0 after:rounded-xl",
@@ -97,7 +97,7 @@ export function SessionCard({ session, membership }: SessionCardProps) {
             !canJoin && "border-primary text-primary hover:text-primary",
           )}
         >
-          {canJoin ? "Join Session" : "View Session"}
+          View Session
         </Link>
       </div>
     </article>
