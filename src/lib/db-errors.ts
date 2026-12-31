@@ -1,7 +1,7 @@
 /**
- * Translates database errors from creating or joining a study session into a
- * sentence a student can act on. Create errors also name the form field they
- * belong to.
+ * Translates database errors from creating a study session, joining one or
+ * sending feedback into a sentence a student can act on. Create errors also name
+ * the form field they belong to.
  *
  * Why match on message text: the database doesn't give each rule its own error
  * code. Most RAISE EXCEPTIONs arrive as P0001, and the newer ones as 23514
@@ -11,8 +11,8 @@
  * The cost: these prefixes are coupled to the wording in the migrations. If a
  * migration rewords a message, its rule stops matching and the student gets
  * the fallback message instead. Nothing breaks, the message just gets vaguer.
- * So when you change a RAISE EXCEPTION on study_sessions or in join_session(),
- * update its prefix here.
+ * So when you change a RAISE EXCEPTION on study_sessions, on feedback or in
+ * join_session(), update its prefix here.
  *
  * This file has no React in it on purpose, so it can be tested without a browser.
  */
@@ -50,7 +50,7 @@ type Rule = {
 export const FALLBACK_MESSAGE =
   "Something went wrong creating your session. Please try again.";
 
-/** Postgres code for "insufficient privilege": here, the RLS insert policy said no. */
+/** Postgres code for "insufficient privilege": a grant or an RLS policy said no. */
 const RLS_DENIED = "42501";
 
 /**
@@ -195,7 +195,7 @@ export function mapCreateSessionError(error: DbError): SessionFormError {
     return {
       field: null,
       message:
-        'Your account can\'t create sessions right now. If you think this is a mistake, use "Report a problem".',
+        'Your account can\'t create sessions right now. If you think this is a mistake, use "Send feedback".',
     };
   }
 
@@ -230,7 +230,7 @@ const JOIN_SESSION_RULES: JoinSessionRule[] = [
   },
   {
     prefix: "Account is suspended",
-    message: 'Your account is suspended and cannot join this session. If you think this is a mistake, use "Report a problem".',
+    message: 'Your account is suspended and cannot join this session. If you think this is a mistake, use "Send feedback".',
   },
   {
     prefix: "Session not found",
@@ -286,4 +286,24 @@ export function mapJoinSessionError(error: DbError): string {
   }
 
   return rule.message;
+}
+
+/**
+ * Maps an error from inserting into feedback to a sentence. Anything
+ * unrecognized gets the fallback message, so log the raw error where you call
+ * this.
+ */
+export function mapFeedbackError(error: DbError): string {
+  // enforce_feedback_cooldown()
+  if (error.message.startsWith("You can only submit one feedback")) {
+    return "You can send one message a minute. Wait a moment, then send it again.";
+  }
+
+  // The form always sends the student's own row, so in practice this means they
+  // are signed out. "Another tab" because leaving would lose their message.
+  if (error.code === RLS_DENIED) {
+    return "You've been signed out. Sign in again in another tab, then send this.";
+  }
+
+  return "We couldn't send your message. Please try again.";
 }

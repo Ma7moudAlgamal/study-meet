@@ -1,5 +1,8 @@
-// Where "Report a problem" goes (TODO G3). NEXT_PUBLIC_FEEDBACK_URL is a full
-// link with PAGE_PATH where the current page should be filled in, e.g.
+// The feedback form outside the app, for when the app itself is what's broken.
+// "Send feedback" in the account menu goes to /feedback instead.
+//
+// NEXT_PUBLIC_FEEDBACK_URL is a full link with PAGE_PATH where the current page
+// should be filled in, e.g.
 //   https://docs.google.com/forms/d/e/<id>/viewform?usp=pp_url&entry.<n>=PAGE_PATH
 //   mailto:<address>?subject=StudyMeet%20problem&body=Page:%20PAGE_PATH
 //

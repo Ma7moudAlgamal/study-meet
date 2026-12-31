@@ -5,7 +5,7 @@ the domain, the email provider and sign-in codes (tasks Q1–Q4).
 **Feature freeze:** Friday, January 8, 2027.
 **Testing window:** January 11–30, 2027, with real UTM students.
 
-**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.5).
+**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.6).
 Phase sequencing and hour estimates come from
 [StudyMeet-Solo-Dev-Roadmap.md](StudyMeet-Solo-Dev-Roadmap.md). The ordered task list is
 [TODO.md](TODO.md). This file is the schedule.
@@ -90,10 +90,10 @@ launch.
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
 | 5 — Feed & discovery | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | ✅ Done Dec 29 |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | H1, H2 done Dec 30 |
-| 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | Not started |
+| 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | G3a, G3b done Dec 30 |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 9 | Not started |
 | 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Not started |
-| | **Total** | **96.5 h** (was 90.5) | | **44.5 h done, 52 h left** |
+| | **Total** | **96.5 h** (was 90.5) | | **49.5 h done, 47 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
 inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
@@ -101,14 +101,14 @@ inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 ### Where we are — end of Dec 30
 
 Phase 5 closed on Dec 29, two days after its planned Dec 27. In Phase 6,
-H1 and H2 are done. G3a is next.
+H1 and H2 are done, and so is the feedback page (G3a, G3b). I1 is next.
 
 **Decided Dec 30:** ship on Jan 10 instead of Jan 8, and sign in with an emailed
 6-digit code instead of a magic link. The two days pay for Q1–Q4 (6 h): the
 domain, the email provider, the codes, and testing on real inboxes.
 
-**52 h of work is left and about 60.5 h is available** (11 days × 5.5 h,
-Dec 31 – Jan 10), so there is about 8.5 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
+**47 h of work is left and about 60.5 h is available** (11 days × 5.5 h,
+Dec 31 – Jan 10), so there is about 13.5 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
 working days. The day headings up to Jan 2 are the **original** dates; from Jan 3
 on they are moved to the new ship date. If work slips further, use the cut list
 in §1.
@@ -269,7 +269,7 @@ other 5.5 h of these two days is for work running late from the week before.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| M1 — `npm run test:db` green against cloud, all 18 groups | 10 | 1 h | **ME** |
+| M1 — `npm run test:db` green against cloud, all 19 groups | 10 | 1 h | **ME** |
 | M2 — Gender/course visibility matrix through the real UI | 10 | 3 h | **ME** |
 | M3 — Admin leak check + suspension redirect check | 10 | 2 h | **ME** |
 
@@ -390,7 +390,7 @@ sessions; twenty users across four large first-year courses produces real ones.
 3. Seed the first few sessions yourself so nobody lands on an empty feed. An
    empty feed on first visit is the one thing that guarantees they do not come
    back.
-4. Ask every tester for one thing in return: the "Report a problem" link when
+4. Ask every tester for one thing in return: the "Send feedback" link when
    anything is confusing.
 
 **Collecting feedback.**

@@ -83,6 +83,26 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"feedback": {
+                  Row: {
+                    "created_at": string,"id": string,"message": string,"type": Database["public"]['Enums']["feedback_type"],"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"message": string,"type": Database["public"]['Enums']["feedback_type"],"user_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"message"?: string,"type"?: Database["public"]['Enums']["feedback_type"],"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "feedback_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"messages": {
                   Row: {
                     "content": string,"created_at": string,"id": string,"sender_id": string,"session_id": string
@@ -389,7 +409,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "appeal_status": "pending"|"granted"|"denied","member_status": "Accepted","notification_status": "pending"|"sent"|"failed","report_category": "no_show"|"inappropriate_behavior"|"host_abuse","report_status": "pending"|"verified"|"dismissed","session_gender_pref": "open_to_all"|"women_only"|"men_only","session_status": "upcoming"|"full"|"ongoing"|"completed"|"cancelled","suspension_severity": "standard"|"severe","suspension_status": "active"|"expired"|"overturned","user_gender": "Male"|"Female"|"Prefer not to say","utm_booking_building": "Library"|"Instructional Building"|"Deerfield Hall"|"Maanjiwe nendamowinan"
+            "appeal_status": "pending"|"granted"|"denied","feedback_type": "bug"|"behaviour"|"other","member_status": "Accepted","notification_status": "pending"|"sent"|"failed","report_category": "no_show"|"inappropriate_behavior"|"host_abuse","report_status": "pending"|"verified"|"dismissed","session_gender_pref": "open_to_all"|"women_only"|"men_only","session_status": "upcoming"|"full"|"ongoing"|"completed"|"cancelled","suspension_severity": "standard"|"severe","suspension_status": "active"|"expired"|"overturned","user_gender": "Male"|"Female"|"Prefer not to say","utm_booking_building": "Library"|"Instructional Building"|"Deerfield Hall"|"Maanjiwe nendamowinan"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -509,7 +529,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "appeal_status": ["pending", "granted", "denied"],"member_status": ["Accepted"],"notification_status": ["pending", "sent", "failed"],"report_category": ["no_show", "inappropriate_behavior", "host_abuse"],"report_status": ["pending", "verified", "dismissed"],"session_gender_pref": ["open_to_all", "women_only", "men_only"],"session_status": ["upcoming", "full", "ongoing", "completed", "cancelled"],"suspension_severity": ["standard", "severe"],"suspension_status": ["active", "expired", "overturned"],"user_gender": ["Male", "Female", "Prefer not to say"],"utm_booking_building": ["Library", "Instructional Building", "Deerfield Hall", "Maanjiwe nendamowinan"]
+            "appeal_status": ["pending", "granted", "denied"],"feedback_type": ["bug", "behaviour", "other"],"member_status": ["Accepted"],"notification_status": ["pending", "sent", "failed"],"report_category": ["no_show", "inappropriate_behavior", "host_abuse"],"report_status": ["pending", "verified", "dismissed"],"session_gender_pref": ["open_to_all", "women_only", "men_only"],"session_status": ["upcoming", "full", "ongoing", "completed", "cancelled"],"suspension_severity": ["standard", "severe"],"suspension_status": ["active", "expired", "overturned"],"user_gender": ["Male", "Female", "Prefer not to say"],"utm_booking_building": ["Library", "Instructional Building", "Deerfield Hall", "Maanjiwe nendamowinan"]
           }
         }
 } as const

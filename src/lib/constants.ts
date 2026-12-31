@@ -1,3 +1,5 @@
+import type { Database } from "@/database.types";
+
 export const GENDER_PREFRENCES = ["open_to_all", "men_only", "women_only"] as const;
 export type GenderPreference = (typeof GENDER_PREFRENCES)[number];
 export const GENDER_PREFRENCES_LABELS = {
@@ -20,3 +22,24 @@ export function getHostGenderOptions(
     if (gender === "Female") return ["open_to_all", "women_only"];
     return ["open_to_all"];
 }
+
+export type FeedbackType = Database["public"]["Enums"]["feedback_type"];
+
+/** The order they appear in the feedback form. */
+export const FEEDBACK_TYPES: FeedbackType[] = ["bug", "behaviour", "other"];
+
+export const FEEDBACK_TYPE_LABELS: Record<FeedbackType, string> = {
+    bug: "Something isn't working",
+    behaviour: "Someone's behaviour",
+    other: "Something else",
+};
+
+/** What to write, shown above the message box once a type is picked. */
+export const FEEDBACK_TYPE_HINTS: Record<FeedbackType, string> = {
+    bug: "What were you doing, on which page, and what happened instead?",
+    behaviour: "Who was it, which session was it in, and what happened?",
+    other: "An idea, a question, or anything else.",
+};
+
+/** Same limit as the CHECK constraint on feedback.message. */
+export const FEEDBACK_MAX_LENGTH = 2000;

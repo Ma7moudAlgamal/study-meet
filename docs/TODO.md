@@ -17,8 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 30):** A–F, G1, G2, H1 and H2 done. Phases 4 and 5 are closed. Next is
-the feedback page (G3a, G3b), then the rest of Phase 6 (I1–J2). Section dates up to Jan 2 are
+**Progress (Dec 30):** A–G, H1 and H2 done, including the feedback page (G3a, G3b).
+Phases 4 and 5 are closed. Next is the rest of Phase 6 (I1–J2). Section dates up to Jan 2 are
 the original plan and work is about three days behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
@@ -193,20 +193,23 @@ A `/feedback` page for signed-in students, saved to the database. Chosen over a
 Google Form because the sender is known for certain, which matters when a report
 can lead to a suspension. It is the only tester-feedback and abuse-intake path
 shipping at launch, since the reporting UI is POST-MVP (see the trade-off note in
-[MVP_PLAN.md](MVP_PLAN.md)). Keep it to a type, a message and the page they came
-from: no screenshots, statuses or admin screen.
+[MVP_PLAN.md](MVP_PLAN.md)). Keep it to a type and a message: no screenshots,
+statuses or admin screen.
 
-- [ ] **G3a — Feedback migration (2 h) [ME]** · Phase 8
+- [x] **G3a — Feedback migration (2 h) [ME]** · Phase 8
       New `feedback` table: user id, type (bug / someone's behaviour / other),
-      message, page, time. `reports` can't be reused: it needs a reported user
+      message, time. `reports` can't be reused: it needs a reported user
       who shares a session with the reporter.
       Store only the user id, not name, email, gender or courses. Students can
       add their own rows and read none. A short cooldown between submissions,
       enforced by the database.
-- [ ] **G3b — Feedback page, form and tests (3 h) [AI]** · Phase 8
+      > Decided Dec 30: no page column, the form asks for it instead. Feedback
+      > stays when an account is deleted, without the sender. Suspended students
+      > can send it too. On the local database only until L3.
+- [x] **G3b — Feedback page, form and tests (3 h) [AI]** · Phase 8
       The page and form, a clear message when the cooldown applies, and a DB test
-      group for G3a. Point the account menu's "Report a problem" at `/feedback`
-      with the current page filled in, and add the feature to the PRD.
+      group for G3a. Point the account menu's "Send feedback" at `/feedback`,
+      and add the feature to the PRD (§3.11).
       `NEXT_PUBLIC_FEEDBACK_URL` (`src/lib/feedback-url.ts`) then becomes the
       fallback form, linked from the sign-in and error pages for when the app
       itself is what's broken.
@@ -251,6 +254,9 @@ from: no screenshots, statuses or admin screen.
 - [ ] **J3 — Suspended page (2 h) [AI]** · Phase 8
       `/suspended` — shows the reason, the end date (or that it is permanent),
       and what the user can do next.
+      Include `<FeedbackForm />` from `src/app/(app)/feedback/feedback-form.tsx`.
+      K1 blocks suspended students from `/feedback`, and appeals are POST-MVP, so
+      this is their only way to reach you in the app.
 
 ---
 
@@ -258,9 +264,9 @@ from: no screenshots, statuses or admin screen.
 
 - [ ] **K1 — AUTH-9 middleware guard (2 h) [ME]** · Phase 8
       In `src/proxy.ts`: check `is_suspended` / `suspended_until` and redirect
-      every protected route to `/suspended`. Also add `/sessions/**` to the
-      protected matcher — it is currently guarded per-page in three files, which
-      will drift. This is the only safety lever shipping at launch, because the
+      every protected route to `/suspended`. Also add `/sessions/**` and
+      `/feedback` to the protected matcher — they are currently guarded per-page
+      in four files, which will drift. This is the only safety lever shipping at launch, because the
       reporting and suspension UI are POST-MVP; suspending a bad actor is done by
       SQL and this guard is what makes it bite.
 - [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
@@ -372,7 +378,7 @@ Added Dec 30. Two reasons it can't wait until after launch:
 ## M. RLS verification through the real UI — Jan 6 (6 h)
 
 - [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]** · Phase 10
-      All 18 groups green. The script currently refuses any non-local Supabase
+      All 19 groups green. The script currently refuses any non-local Supabase
       URL, so running it against cloud needs a deliberate change first.
 - [ ] **M2 — Gender/course visibility matrix in the UI (3 h) [ME]** · Phase 10
       Not the raw DB test — log in as each account and confirm the feed itself

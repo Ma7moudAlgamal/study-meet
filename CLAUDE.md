@@ -26,7 +26,7 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 | Question | Authority |
 |---|---|
-| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.5) — always authoritative |
+| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.6) — always authoritative |
 | **What ships by Jan 10 and in what order** | `docs/TODO.md` (ordered MUST-SHIP tasks) |
 | **When each task happens, and who writes it** | `docs/MVP_PLAN.md` (day-by-day Dec 21 → Jan 10) |
 | **Full-product scope, hour estimates, scope split** | `docs/StudyMeet-Solo-Dev-Roadmap.md` — see its §0.1 |
@@ -50,12 +50,12 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 ## Current State (as of 2026-12-30) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 52 h of must-ship
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 47 h of must-ship
 work is left against ~60.5 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
-**Progress:** Phase 5 closed Dec 29; joining (H1, H2) is done, Dec 30. Next is the
-feedback page (G3a, G3b), then the rest of Phase 6 (I1–J2). Domain, Resend and sign-in codes (Q1–Q4) come on
+**Progress:** Phase 5 closed Dec 29; joining (H1, H2) and the feedback
+page (G3a, G3b) are done, Dec 30. Next is the rest of Phase 6 (I1–J2). Domain, Resend and sign-in codes (Q1–Q4) come on
 Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
 blockers: Supabase's built-in email only reaches members of the Supabase project.
 The phase → task table is in `docs/MVP_PLAN.md` §3.
@@ -74,7 +74,7 @@ is a summary of them, not a second source of truth.
 | 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
 | 6 — Joining & lifecycle | **IN PROGRESS — MUST SHIP, reduced** — join done; leave/solo-cancel/My Sessions; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 11–30) |
-| 8 — Trust & safety | **Split** — feedback page, `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
+| 8 — Trust & safety | **Split** — feedback page done (Dec 30); `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
 | 10 — QA | Reduced to the Jan 6 RLS matrix + Jan 8–9 QA; full PRD checklist LATER |
 | 11 — Launch | Jan 10 |
@@ -114,7 +114,7 @@ Every business rule (capacity, eligibility, gender visibility, overlap, caps, ca
 All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFINER RPC. A direct `INSERT INTO session_members` from the client is intentionally blocked by RLS (no INSERT policy on that table). The RPC takes a row lock and runs all eligibility/capacity checks atomically.
 
 ### Auth guard (middleware)
-`src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` routes are still guarded per-page rather than in middleware, in three files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
+`src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` and `/feedback` routes are still guarded per-page rather than in middleware, in four files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
 
 ### Suspended users
 `is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. Not yet built: the `/suspended` page (TODO **J3**) and AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). Both MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever at launch.
@@ -129,15 +129,16 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 - `session_members` — `(session_id, user_id, status='Accepted', joined_at)`. No INSERT policy; use `join_session()` RPC.
 - `app_settings` (id=1) — single-row config: `n_host_cap`, `n_total_cap`, `n_session_length_cap`, `n_session_booking_window_months`, `n_session_total_stops_cap`, `chat_grace_period_days`, `suspension_duration_days_default`.
 - `users` — `id` matches `auth.users(id)`. Has `gender` (enum: `'Male'`, `'Female'`, `'Prefer not to say'`), `is_suspended`, `suspended_until`, `is_admin`.
+- `feedback` — messages from students, sent from `/feedback`. Students can insert `type` and `message` only and read nothing, so `.insert().select()` fails. One message a minute, by trigger. Read it in Studio.
 - `outbound_notifications` — email outbox. Never send email from a request handler; write a row here and let the worker drain it.
 
 ### Column name to watch
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`), and `join_session()` checking membership before "full" (`20261229144318`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`), and `join_session()` checking membership before "full" (`20261229144318`), and the `feedback` table (`20261231034205`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
 
-DB integration tests live in `scripts/db_tests.ts` — 18 groups, ~3,100 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 19 groups, ~3,340 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

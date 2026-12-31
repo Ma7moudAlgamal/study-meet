@@ -2987,6 +2987,239 @@ async function testSessionExists(u: Record<string, UserHandle>) {
   );
 }
 
+/**
+ * Group 19 — Feedback: Submit-Only Access & Cooldown
+ * TODO G3a. Students can add feedback and read none of it. One message a minute
+ * each, enforced by enforce_feedback_cooldown(). Suspended students may send
+ * feedback too (PRD §3.11).
+ *
+ * Every row this group adds has FEEDBACK_MARKER in its message, so cleanup
+ * can't delete feedback you sent by hand while testing locally.
+ */
+const FEEDBACK_MARKER = `[db-test ${crypto.randomUUID()}]`;
+
+async function testFeedback(u: Record<string, UserHandle>) {
+  section("19 · Feedback (submit-only, one a minute)");
+  try {
+    await runFeedback(u);
+  } finally {
+    const { error } = await admin
+      .from("feedback")
+      .delete()
+      .like("message", `${FEEDBACK_MARKER}%`);
+    assert(!error, "Test-created feedback is cleaned up", error?.message);
+  }
+}
+
+async function runFeedback(u: Record<string, UserHandle>) {
+  const send = (user: UserHandle, extra: Record<string, unknown> = {}) =>
+    user.client
+      .from("feedback")
+      .insert({ type: "bug", message: `${FEEDBACK_MARKER} test`, ...extra });
+
+  const rowsFrom = async (userId: string) => {
+    const { data, error } = await admin
+      .from("feedback")
+      .select("id, created_at")
+      .eq("user_id", userId)
+      .like("message", `${FEEDBACK_MARKER}%`);
+    if (error) throw new Error(`Could not read feedback: ${error.message}`);
+    return data;
+  };
+
+  const COOLDOWN = "You can only submit one feedback per minute";
+  // 42501 = insufficient_privilege. Checking the code matters: any other error,
+  // such as the cooldown, would not mean that access was denied.
+  const DENIED = "42501";
+
+  // ── What the browser may not set ──
+  // First, while Bob has no recent feedback, so the cooldown can't be the
+  // reason these fail.
+  const backdated = await send(u.bob, { created_at: past(24) });
+  assert(
+    backdated.error?.code === DENIED,
+    "Student cannot set created_at (would get around the cooldown)",
+    backdated.error?.message ?? "insert succeeded",
+  );
+  const forged = await send(u.bob, { user_id: u.carol.userId });
+  assert(
+    forged.error?.code === DENIED,
+    "Student cannot set user_id (would send as someone else)",
+    forged.error?.message ?? "insert succeeded",
+  );
+
+  // ── Message rules ──
+  // 23514 = check_violation.
+  const blank = await send(u.bob, { message: "   " });
+  assert(
+    blank.error?.code === "23514",
+    "Message with only spaces is rejected",
+    blank.error?.message ?? "insert succeeded",
+  );
+  const tooLong = await send(u.bob, {
+    message: FEEDBACK_MARKER.padEnd(2001, "x"),
+  });
+  assert(
+    tooLong.error?.code === "23514",
+    "Message of 2001 characters is rejected",
+    tooLong.error?.message ?? "insert succeeded",
+  );
+
+  // ── Sending, and the cooldown ──
+  const first = await send(u.bob, {
+    message: FEEDBACK_MARKER.padEnd(2000, "x"),
+  });
+  const bobRows = await rowsFrom(u.bob.userId);
+  assert(
+    !first.error && bobRows.length === 1,
+    "Message of 2000 characters is saved with the sender's id",
+    first.error?.message ?? `got ${bobRows.length} rows`,
+  );
+
+  const second = await send(u.bob);
+  assert(
+    second.error?.message.startsWith(COOLDOWN) === true,
+    "Second message within a minute is rejected",
+    second.error?.message ?? "insert succeeded",
+  );
+
+  const other = await send(u.dana);
+  assert(
+    !other.error,
+    "Another student isn't affected by Bob's cooldown",
+    other.error?.message,
+  );
+
+  // Move Bob's message back instead of waiting a minute.
+  if (bobRows[0]) {
+    await admin
+      .from("feedback")
+      .update({ created_at: new Date(Date.now() - 61_000).toISOString() })
+      .eq("id", bobRows[0].id);
+    const later = await send(u.bob);
+    assert(
+      !later.error,
+      "Student can send again after a minute",
+      later.error?.message,
+    );
+  }
+
+  // ── Two requests at the same moment ──
+  // Without the row lock in the trigger, both would see no recent message.
+  const race = await Promise.all([send(u.carol), send(u.carol)]);
+  const raceErrors = race.flatMap((r) => (r.error ? [r.error.message] : []));
+  const carolRows = await rowsFrom(u.carol.userId);
+  assert(
+    carolRows.length === 1 &&
+      raceErrors.length === 1 &&
+      raceErrors[0].startsWith(COOLDOWN),
+    "Two messages at the same moment: exactly one is saved",
+    `${carolRows.length} saved, errors: ${JSON.stringify(raceErrors)}`,
+  );
+
+  // ── Reading, changing and deleting ──
+  // Bob has rows of his own here, so "denied" isn't just an empty table.
+  const read = await u.bob.client.from("feedback").select("id");
+  assert(
+    read.error?.code === DENIED,
+    "Student cannot read feedback, not even their own",
+    read.error?.message ?? `read ${read.data?.length} rows`,
+  );
+  const edit = await u.bob.client
+    .from("feedback")
+    .update({ message: "changed" })
+    .eq("user_id", u.bob.userId);
+  assert(
+    edit.error?.code === DENIED,
+    "Student cannot edit feedback",
+    edit.error?.message ?? "update succeeded",
+  );
+  const remove = await u.bob.client
+    .from("feedback")
+    .delete()
+    .eq("user_id", u.bob.userId);
+  assert(
+    remove.error?.code === DENIED,
+    "Student cannot delete feedback",
+    remove.error?.message ?? "delete succeeded",
+  );
+
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const asAnon = await anonClient
+    .from("feedback")
+    .insert({ type: "bug", message: `${FEEDBACK_MARKER} anon` });
+  assert(
+    asAnon.error?.code === DENIED,
+    "Signed-out visitor cannot send feedback",
+    asAnon.error?.message ?? "insert succeeded",
+  );
+
+  // ── Suspended student ──
+  // finally: a failure must not leave Sam suspended.
+  try {
+    const { error: suspendErr } = await admin
+      .from("users")
+      .update({ is_suspended: true })
+      .eq("id", u.sam.userId);
+    assert(!suspendErr, "Setup: Sam is suspended", suspendErr?.message);
+    const suspended = await send(u.sam, { type: "other" });
+    assert(
+      !suspended.error,
+      "Suspended student can send feedback",
+      suspended.error?.message,
+    );
+  } finally {
+    const { error: restoreErr } = await admin
+      .from("users")
+      .update({ is_suspended: false })
+      .eq("id", u.sam.userId);
+    assert(!restoreErr, "Sam's suspension is lifted again", restoreErr?.message);
+  }
+
+  // ── Deleted account ──
+  // A throwaway account, because deleting a shared one would break other groups.
+  const email = `feedback.${crypto.randomUUID().slice(0, 8)}@mail.utoronto.ca`;
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email,
+    password: "testpassword123",
+    email_confirm: true,
+  });
+  if (createErr || !created.user) {
+    assert(false, "Setup: throwaway account created", createErr?.message);
+    return;
+  }
+  try {
+    const { error: profileErr } = await admin.from("users").insert({
+      id: created.user.id,
+      email,
+      first_name: "Feedback",
+      last_name: "Test",
+      gender: "Prefer not to say",
+    });
+    assert(!profileErr, "Setup: throwaway profile created", profileErr?.message);
+    const sent = await send(await signInAs(email));
+    assert(!sent.error, "Setup: throwaway account sends feedback", sent.error?.message);
+  } finally {
+    const [row] = await rowsFrom(created.user.id);
+    const { error: deleteErr } = await admin.auth.admin.deleteUser(
+      created.user.id,
+    );
+    assert(!deleteErr, "Throwaway account is deleted", deleteErr?.message);
+    const { data: kept } = await admin
+      .from("feedback")
+      .select("user_id")
+      .eq("id", row?.id ?? created.user.id)
+      .maybeSingle();
+    assert(
+      kept !== null && kept.user_id === null,
+      "Feedback stays, without a sender, after the account is deleted",
+      `got ${JSON.stringify(kept)}`,
+    );
+  }
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -3065,6 +3298,7 @@ async function main() {
     await testSessionHostName(u);
     await testBookingDetails(u);
     await testSessionExists(u);
+    await testFeedback(u);
   } finally {
     const { error: settingsRestoreError } = await admin
       .from("app_settings")

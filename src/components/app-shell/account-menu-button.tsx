@@ -1,12 +1,11 @@
 "use client";
 
 import { useTransition } from "react";
-import { usePathname } from "next/navigation";
+import Link from "next/link";
 import { Menu } from "@base-ui/react/menu";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Comment01Icon, Logout03Icon } from "@hugeicons/core-free-icons";
 import { signOut } from "@/app/auth/actions";
-import { getFeedbackUrl } from "@/lib/feedback-url";
 
 type AccountMenuButtonProps = {
   initials: string;
@@ -23,7 +22,6 @@ export function AccountMenuButton({
   // Inside a transition, a failed sign-out reaches error.tsx instead of being
   // lost as an unhandled promise rejection.
   const [isPending, startTransition] = useTransition();
-  const feedbackUrl = getFeedbackUrl(usePathname());
 
   return (
     <Menu.Root>
@@ -41,22 +39,14 @@ export function AccountMenuButton({
               {name && <p className="truncate font-medium">{name}</p>}
               <p className="truncate text-xs text-muted-foreground">{email}</p>
             </div>
-            {feedbackUrl && (
-              <Menu.LinkItem
-                href={feedbackUrl}
-                closeOnClick
-                // A form opens in a new tab so the student keeps their place.
-                // A mailto: link would leave an empty tab behind.
-                {...(!feedbackUrl.startsWith("mailto:") && {
-                  target: "_blank",
-                  rel: "noopener noreferrer",
-                })}
-                className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 outline-hidden select-none data-highlighted:bg-muted"
-              >
-                <HugeiconsIcon icon={Comment01Icon} strokeWidth={2} aria-hidden className="size-4" />
-                Report a problem
-              </Menu.LinkItem>
-            )}
+            <Menu.LinkItem
+              render={<Link href="/feedback" />}
+              closeOnClick
+              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 outline-hidden select-none data-highlighted:bg-muted"
+            >
+              <HugeiconsIcon icon={Comment01Icon} strokeWidth={2} aria-hidden className="size-4" />
+              Send feedback
+            </Menu.LinkItem>
             <Menu.Item
               onClick={() => startTransition(() => signOut())}
               className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-destructive outline-hidden select-none data-highlighted:bg-destructive/10"

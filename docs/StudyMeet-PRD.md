@@ -1,6 +1,6 @@
 # StudyMeet — Product Requirements Document
 
-**Version:** 2.5 (Incorporates review feedback — supersedes v2.4, v2.3, v2.2, v2.1, v2.0, and v1.0)
+**Version:** 2.6 (Incorporates review feedback — supersedes v2.5, v2.4, v2.3, v2.2, v2.1, v2.0, and v1.0)
 **Document Owner:** Product & Engineering
 **Status:** Ready for Engineering Handoff
 
@@ -15,6 +15,8 @@
 **Changelog (v2.3 → v2.4):** The booking name and exact room of a UTM booking are now shown only to the session's members (§3.2, §3.3), enforced at the database layer. Everyone else who can see the session still sees that a room is booked, and in which building.
 
 **Changelog (v2.4 → v2.5):** Sign-in uses a 6-digit one-time code sent by email instead of a magic link (§3.1). Codes work across devices and browsers, and can't be used up by mail scanners that open links. Who can sign in is unchanged.
+
+**Changelog (v2.5 → v2.6):** Added a feedback form (§3.11), saved to the database. Suspended and banned users can use it from the Banned page, which is the one exception to the full lockout (AUTH-9, §3.9.2) besides the appeal form.
 
 ---
 
@@ -118,7 +120,7 @@ Verified students holding an active `@mail.utoronto.ca` email address. No other 
 | AUTH-6 | Session persistence: reopening or refreshing the app keeps the user authenticated without sending a new code. |
 | AUTH-7 | Unauthenticated requests to any protected route redirect to sign-in. |
 | AUTH-8 | A user who has not completed onboarding is redirected to onboarding before reaching any other route, on every request, until complete. |
-| AUTH-9 | A user whose account is currently suspended or banned (`is_suspended = true` — see §3.9.2) is, on **every** request — page navigation or API/mutation call, with no exception — served a dedicated Banned page/response instead of the normally requested route or action. This check runs before and supersedes AUTH-8's onboarding redirect, and is enforced both at the application-routing layer (so the UI never renders anything else) and independently at the database layer (so a direct API call cannot bypass it either — see §5.3). |
+| AUTH-9 | A user whose account is currently suspended or banned (`is_suspended = true` — see §3.9.2) is, on **every** request — page navigation or API/mutation call, with no exception — served a dedicated Banned page/response instead of the normally requested route or action. This check runs before and supersedes AUTH-8's onboarding redirect, and is enforced both at the application-routing layer (so the UI never renders anything else) and independently at the database layer (so a direct API call cannot bypass it either — see §5.3). The Banned page itself may send an appeal (§3.9.5) or feedback (§3.11); nothing else is allowed. |
 | AUTH-10 | A code works once and expires after 10 minutes. The email contains the code and no sign-in link, because a mail scanner that opens a link can use up the code. The user can request a new code after a short wait. |
 
 **Onboarding (runs once, on first login):**
@@ -499,7 +501,7 @@ A temporary suspension always has a defined `suspended_until` timestamp set at t
 To keep this unambiguous and consistent everywhere it's referenced in this PRD, a suspended or banned account (`is_suspended = true`, whether temporary with an active `suspended_until` or permanent) is locked out of **the entire application**, not just specific actions:
 
 - Every page load and every API/mutation call is blocked (AUTH-9, §3.1) — not only create/join/chat. There is no page a suspended or banned user can still browse normally.
-- The only thing such a user can reach is a dedicated **Banned page** (or, for an API call, an equivalent error response), which states:
+- The only thing such a user can reach is a dedicated **Banned page** (or, for an API call, an equivalent error response). It also contains the feedback form (§3.11), the one thing besides an appeal they can still send. The page states:
   - That the account is suspended until a specific date, or permanently banned (whichever applies).
   - A button to submit an appeal — shown only if the user doesn't already have a pending appeal for the current suspension/ban (otherwise it shows an "appeal under review" state instead, per §3.9.5).
 - **The moment a suspension or ban is applied, the user is immediately removed from every session they are currently an accepted member of — including any session(s) they host.** This happens as part of the same action that applies the suspension/ban (see §5.3's `apply_suspension` RPC), not as a separate manual step:
@@ -575,6 +577,26 @@ Notifications do **not** cover routine activity (someone joining or leaving, new
 - **Given** the email provider is temporarily unavailable, **when** a notification event fires, **then** the triggering database change is unaffected and the notification is retried later rather than lost.
 - **Given** a notification event fires twice in rapid succession for the same underlying change (e.g. a retried request), **then** the recipient does not receive duplicate emails for the same event where an idempotency key is available.
 
+### 3.11 Feedback
+
+**Feature summary:** New in v2.6. Any student who has finished onboarding can send a message to the team from `/feedback`, opened with "Send feedback" in the account menu. It covers bugs, ideas and another student's behaviour. It does not replace reporting (§3.8): a report names a member of a shared session and goes through the review workflow, while feedback is only a message for the team to read.
+
+| ID | Requirement |
+|---|---|
+| FEEDBACK-1 | A message has a type (something isn't working / someone's behaviour / something else) and a text of 1–2000 characters that isn't blank. |
+| FEEDBACK-2 | The database records who sent it and when. The client cannot set either. No name, email, gender or courses are copied into the message row. |
+| FEEDBACK-3 | Students can only add feedback. They cannot read, edit or delete any, including their own. |
+| FEEDBACK-4 | A student can send one message a minute, enforced by the database, including when two requests arrive at the same moment. |
+| FEEDBACK-5 | Suspended and banned users can still send feedback, from the Banned page. |
+| FEEDBACK-6 | When a student deletes their account, their feedback stays, without a link to them. |
+| FEEDBACK-7 | The sign-in and error pages link to a form outside the app, for when the app itself is what's broken. |
+
+**Acceptance Criteria:**
+
+- **Given** a student sends a message less than a minute after their last one, **then** it is not saved, they are told to wait, and what they wrote stays in the form.
+- **Given** sending fails for any reason, **then** what they wrote stays in the form.
+- **Given** a direct API call that sets the sender or the time, or that reads feedback, **then** it is rejected.
+
 ---
 
 ## 4. UX & User Flows
@@ -598,7 +620,8 @@ Sign-in (emailed code)
               │      └─> Report action (members only, targets another member or the host)
               ├─> Create Session ( /sessions/new — course picker limited to enrolled courses; UTM booking fields )
               ├─> My Sessions (created + joined, upcoming + past)
-              └─> Profile (edit display name, enrolled courses, view suspension status + submit appeal)
+              ├─> Profile (edit display name, enrolled courses, view suspension status + submit appeal)
+              └─> Send feedback ( /feedback, in the account menu )
 Admin (separate, password-protected)
   ├─> /admin/reports (pending queue → Verify / Dismiss)
   ├─> /admin/appeals (pending appeals → Grant / Deny)
@@ -685,6 +708,7 @@ Admin (separate, password-protected)
 | **suspension_appeals** | Appeal records against a suspension | `id`, `user_id`, `suspension_id`, appeal text, status (`pending` / `granted` / `denied`), resolved-by, resolved-at |
 | **audit_log** | Append-only record of host and moderation actions (§3.8.3) | `id`, actor ref (nullable for system-triggered actions like auto-closure), action_type, `session_id` (nullable), target_user ref (nullable), details (JSON), created_at |
 | **outbound_notifications** | Email outbox (§3.10, §5.3) | `id`, event_type, recipient_user ref, `session_id` (nullable), idempotency_key, status (`pending` / `sent` / `failed`), attempt_count, created_at |
+| **feedback** | Messages from students to the team (§3.11) | `id`, `user_id` (null once the account is deleted), type (`bug` / `behaviour` / `other`), message, created_at |
 | **app_settings** | Admin-configurable system values | `n_host_cap`, `n_total_cap`, `n_session_length_cap` (positive integer hours; default 5), `n_session_booking_window_months` (positive integer calendar months; default 3), `n_session_total_stops_cap` (maximum total spots per session; the column name's "stops" is a known typo for "spots"), `chat_grace_period_days` (default 3), `suspension_duration_days_default` |
 
 **`status` enum (study_sessions):** `upcoming`, `full`, `ongoing`, `completed`, `cancelled`
@@ -711,6 +735,8 @@ All core business rules are enforced at the PostgreSQL layer, not merely in appl
 | Scheduled function (pg_cron, every 15 minutes) | `expire_sessions()` | Moves sessions to `ongoing` once `starts_at` passes and to `completed` once `ends_at` passes, so finished sessions stop counting toward the caps and overlap checks. `status` may lag the clock by up to one run; checks that must be exact compare `starts_at`/`ends_at` with `NOW()`. Not callable by app users. |
 | RPC (runs as the caller) | `get_session_host_name(session_id)` | Returns only the host's full name, for the session page. RLS on `study_sessions` applies, so a caller who can't see the session gets `NULL`. Reads `users` through `private.user_full_name()`, a `SECURITY DEFINER` helper in a schema the API doesn't expose. |
 | RPC (runs as the caller) | `get_session_booking(session_id)` | Returns the booking name and exact room, to members of the session only (§3.3); anyone else gets no rows. Students have no direct read access to those two `study_sessions` columns. RLS on `study_sessions` applies as well. Reads the columns through `private.session_booking()`, a `SECURITY DEFINER` helper that checks membership. |
+| `BEFORE INSERT` trigger on `feedback` | `enforce_feedback_cooldown` | Rejects a second message from the same user within a minute (§3.11). Locks the user's row first, so two simultaneous requests can't both pass. |
+| Column grant and RLS `INSERT` policy on `feedback` | `insert_feedback_policy` | Students may insert only the type and message, as themselves, and have no read, update or delete access. |
 | `BEFORE UPDATE` trigger on `study_sessions` | `enforce_cancellation_protection` | Raises an exception if a direct cancellation is attempted while accepted member count > 1; the only paths to closing such a session are the host leaving (→ succession, or auto-close if no one remains) or the explicit "unable to proceed" recovery RPC, both of which bypass this trigger intentionally and log to `audit_log`. |
 | `SECURITY DEFINER` RPC | `admin_set_user_gender(user_id, new_gender, reason)` | The admin gender correction (§3.7.1). Rejects any caller without `is_admin = true` and any no-op change; updates `users.gender`; deletes the user's `session_members` rows for active/upcoming sessions they are no longer gender-eligible for (so `handle_host_departure` runs succession or dissolution as usual); writes one `audit_log` row and enqueues one notification row for the user, all in one transaction. |
 | `SECURITY DEFINER` RPC | `close_unworkable_session(session_id, reason)` | The recovery-path action (§3.5.4): validates the caller is the current host, sets `status = 'cancelled'` with `closure_reason`, writes an `audit_log` row, and enqueues notification rows for every current member. |
@@ -738,6 +764,7 @@ All mutating actions must be validated server-side (not only client-side). Indic
 | `DELETE` leave session | any member, any time → may fire `handle_host_departure` if the leaving user is the host |
 | `POST`/`DELETE` remove member | host-only → writes `audit_log` row, enqueues removal notification for the removed member |
 | `POST` send message | RLS `INSERT` policy on `messages` (`ends_at + chat_grace_period_days > NOW()`, member-only, not suspended) |
+| `POST` send feedback | insert into `feedback` → `enforce_feedback_cooldown`; allowed while suspended |
 | `POST` submit report | insert into `reports`, status `pending` |
 | `PATCH` admin verify/dismiss report | admin-only route; on verify, runs `evaluate_enforcement_on_verify` |
 | `POST` submit suspension appeal | insert into `suspension_appeals`, status `pending`; blocked if an unresolved appeal already exists for the current suspension |

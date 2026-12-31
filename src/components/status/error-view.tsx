@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FallbackFeedbackLink } from "./fallback-feedback-link";
 import { StatusPanel } from "./status-panel";
 
 type ErrorViewProps = {
@@ -41,9 +42,12 @@ export function ErrorView({ error, retry, homeHref, homeLabel }: ErrorViewProps)
         </>
       }
       footnote={
-        // The digest matches the server-side log entry. If a tester reports
-        // a problem, this is what lets you find their exact error.
-        error.digest ? <>Reference: {error.digest}</> : undefined
+        <>
+          {/* The digest matches the server-side log entry. If a tester reports
+              a problem, this is what lets you find their exact error. */}
+          {error.digest && <p>Reference: {error.digest}</p>}
+          <FallbackFeedbackLink>Tell us about this problem</FallbackFeedbackLink>
+        </>
       }
     >
       {/* retry() re-fetches the server data and re-renders. reset() would

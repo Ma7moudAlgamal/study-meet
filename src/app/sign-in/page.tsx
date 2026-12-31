@@ -1,3 +1,4 @@
+import { FallbackFeedbackLink } from "@/components/status/fallback-feedback-link";
 import SignInForm from "./sign-in-form"
 
 const authErrorMessages = new Map([
@@ -27,6 +28,7 @@ export default async function SignIn({
             <h1>Sign In to study meet</h1>
             {errorMessage && <p role="alert">{errorMessage}</p>}
             <SignInForm />
+            <FallbackFeedbackLink>Can&apos;t sign in? Tell us</FallbackFeedbackLink>
         </div>
     )
 }
