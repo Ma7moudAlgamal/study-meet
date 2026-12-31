@@ -1,6 +1,6 @@
 # StudyMeet — Product Requirements Document
 
-**Version:** 2.4 (Incorporates review feedback — supersedes v2.3, v2.2, v2.1, v2.0, and v1.0)
+**Version:** 2.5 (Incorporates review feedback — supersedes v2.4, v2.3, v2.2, v2.1, v2.0, and v1.0)
 **Document Owner:** Product & Engineering
 **Status:** Ready for Engineering Handoff
 
@@ -13,6 +13,8 @@
 **Changelog (v2.2 → v2.3):** A session's gender preference is now fixed at creation and can no longer be edited by the host (removed from the editable-details list in §3.5.1 and from the significant-change notification in §3.10), so that no already-joined member can become ineligible for a session they are in. A user's own gender is now set once at onboarding and cannot be changed by the user afterward (§3.1, §3.7). Both rules are enforced at the database layer. Added an admin support action to correct a user's gender on request (§3.7.1), with a new `/admin/users` page, an audited `admin_set_user_gender` RPC that also removes the user from sessions they are no longer eligible for, and a matching email notification (§3.10).
 
 **Changelog (v2.3 → v2.4):** The booking name and exact room of a UTM booking are now shown only to the session's members (§3.2, §3.3), enforced at the database layer. Everyone else who can see the session still sees that a room is booked, and in which building.
+
+**Changelog (v2.4 → v2.5):** Sign-in uses a 6-digit one-time code sent by email instead of a magic link (§3.1). Codes work across devices and browsers, and can't be used up by mail scanners that open links. Who can sign in is unchanged.
 
 ---
 
@@ -97,7 +99,7 @@ Verified students holding an active `@mail.utoronto.ca` email address. No other 
 
 ### 3.1 Access & Authentication
 
-**Feature summary:** The entire application is gated behind a `@mail.utoronto.ca` email address, verified via Supabase Auth passwordless magic link. No manual verification step exists or is needed — the domain restriction *is* the verification.
+**Feature summary:** The entire application is gated behind a `@mail.utoronto.ca` email address, verified by a one-time code that Supabase Auth sends to that address. There is no password. No manual verification step exists or is needed — the domain restriction *is* the verification.
 
 **User Stories:**
 
@@ -108,15 +110,16 @@ Verified students holding an active `@mail.utoronto.ca` email address. No other 
 
 | ID | Requirement |
 |---|---|
-| AUTH-1 | Sign-in accepts an email address and sends a magic link via Supabase Auth. |
+| AUTH-1 | Sign-in accepts an email address and sends a 6-digit one-time code to it via Supabase Auth. The user types the code on the sign-in page to sign in. |
 | AUTH-2 | Email domain is validated as exactly `@mail.utoronto.ca` on the client form **and** independently re-validated server-side (Supabase Auth hook/trigger) before a session is issued. |
 | AUTH-3 | `@utoronto.ca` (without the `mail.` subdomain) is explicitly rejected — it is a distinct, non-qualifying domain. |
 | AUTH-4 | A spoofed address that merely contains the substring "utoronto" (e.g. `person@fakeutoronto.ca`) must be rejected; validation checks the full qualifying domain suffix, not a substring match. |
 | AUTH-5 | On successful first sign-in, a `users` row is created server-side (trigger or onboarding API route). The signup email is stored as the user's notification email (see §3.10). |
-| AUTH-6 | Session persistence: reopening or refreshing the app keeps the user authenticated without re-sending a magic link. |
+| AUTH-6 | Session persistence: reopening or refreshing the app keeps the user authenticated without sending a new code. |
 | AUTH-7 | Unauthenticated requests to any protected route redirect to sign-in. |
 | AUTH-8 | A user who has not completed onboarding is redirected to onboarding before reaching any other route, on every request, until complete. |
 | AUTH-9 | A user whose account is currently suspended or banned (`is_suspended = true` — see §3.9.2) is, on **every** request — page navigation or API/mutation call, with no exception — served a dedicated Banned page/response instead of the normally requested route or action. This check runs before and supersedes AUTH-8's onboarding redirect, and is enforced both at the application-routing layer (so the UI never renders anything else) and independently at the database layer (so a direct API call cannot bypass it either — see §5.3). |
+| AUTH-10 | A code works once and expires after 10 minutes. The email contains the code and no sign-in link, because a mail scanner that opens a link can use up the code. The user can request a new code after a short wait. |
 
 **Onboarding (runs once, on first login):**
 
@@ -129,7 +132,8 @@ Verified students holding an active `@mail.utoronto.ca` email address. No other 
 
 **Acceptance Criteria:**
 
-- **Given** a user enters a `@mail.utoronto.ca` address, **when** they submit the sign-in form, **then** a magic link is sent and, on click, the user is authenticated and routed to onboarding (if incomplete) or the feed (if complete).
+- **Given** a user enters a `@mail.utoronto.ca` address, **when** they submit the sign-in form, **then** a 6-digit code is emailed and, once they enter it, the user is authenticated and routed to onboarding (if incomplete) or the feed (if complete).
+- **Given** a user enters a wrong, expired or already-used code, **when** they submit it, **then** they are not signed in, and see a clear message and a way to request a new code.
 - **Given** a user enters a non-qualifying email (`@utoronto.ca`, `@gmail.com`, or a spoofed domain), **when** they submit, **then** the request is rejected with a clear error, both client-side and at the Supabase Auth layer (verified independently — a direct API call bypassing the client must also fail).
 - **Given** an authenticated user with incomplete onboarding, **when** they attempt to navigate to any other route, **then** they are redirected back to onboarding.
 - **Given** a suspended or banned user, **when** they navigate to any route or make any API call (including, for example, loading the feed, viewing a session they're not even a part of, or calling an unrelated read-only endpoint), **then** they are served the Banned page/response instead, with no exceptions.
@@ -578,7 +582,7 @@ Notifications do **not** cover routine activity (someone joining or leaving, new
 ### 4.1 Primary Navigation Map
 
 ```
-Sign-in (magic link)
+Sign-in (emailed code)
   └─> Onboarding (first login only: name, gender, courses — select from catalog)
         └─> Feed ( / )  [scoped to enrolled courses only]
               ├─> Filter bar (course — within enrolled only, date range, location type, spots, gender)
@@ -744,7 +748,7 @@ All mutating actions must be validated server-side (not only client-side). Indic
 ### 5.5 Integration Points
 
 - **UTM Room Booking Portal:** Link-out only. StudyMeet displays a direct link to UTM's existing booking page when a host marks a room as already booked. No API integration, no two-way sync, in v1.
-- **Supabase Auth (magic link):** Sole authentication mechanism. No social login (by design — preserves the email-domain gate).
+- **Supabase Auth (emailed one-time code):** Sole authentication mechanism. No social login (by design — preserves the email-domain gate).
 - **Supabase Realtime:** Used for (a) membership-count/capacity changes in the feed and session detail, (b) chat message delivery, and (c) reflecting a host transfer live on an open session-detail page.
 - **Transactional email provider:** Invoked only by the `outbound_notifications` worker (§5.1), never directly from a request handler that also makes the underlying database change — this keeps the provider's availability decoupled from the correctness of session/membership/moderation state (§3.10).
 

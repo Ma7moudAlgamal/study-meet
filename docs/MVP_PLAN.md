@@ -1,10 +1,11 @@
-# StudyMeet — MVP Plan (Dec 21, 2026 → Jan 8, 2027)
+# StudyMeet — MVP Plan (Dec 21, 2026 → Jan 10, 2027)
 
-**Ship date:** Thursday, January 8, 2027 — the day before winter term starts.
-**Feature freeze:** Tuesday, January 6, 2027.
-**Testing window:** January 9–30, 2027, with real UTM students.
+**Ship date:** Sunday, January 10, 2027. Moved from January 8 on Dec 30, to fit
+the domain, the email provider and sign-in codes (tasks Q1–Q4).
+**Feature freeze:** Friday, January 8, 2027.
+**Testing window:** January 11–30, 2027, with real UTM students.
 
-**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.4).
+**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.5).
 Phase sequencing and hour estimates come from
 [StudyMeet-Solo-Dev-Roadmap.md](StudyMeet-Solo-Dev-Roadmap.md). The ordered task list is
 [TODO.md](TODO.md). This file is the schedule.
@@ -24,7 +25,8 @@ Phase sequencing and hour estimates come from
 | Jan 5 catch-up day (unallocated) | 5.5 h |
 | **Slack beyond the 2 buffer days** | **0 h** |
 
-This is the original Dec 21 budget. For hours left as of today, see §3.
+This is the original Dec 21 budget, for the original Jan 8 ship date. For hours
+left as of today, see §3.
 
 Read that last line honestly: after cuts #1–#3 the plan has **two buffer days and
 one catch-up day, and nothing else**. The estimates assume the database layer
@@ -42,7 +44,8 @@ compressing days:
 4. `G1` session detail layout → drop the UTM booking block display (−1 h)
 
 Do **not** cut from: `B1` session expiry, `K1` AUTH-9, `L1` secret audit, `M2`
-the RLS matrix, or `N1`/`O1` QA. Those are the things that are expensive or
+the RLS matrix, `Q1`–`Q4` domain, email and sign-in codes (without them nobody
+outside the Supabase project can sign in), or `N1`/`O1` QA. Those are the things that are expensive or
 dangerous to discover after 40 students are using the app.
 
 ### Note on Dec 25 and Jan 1
@@ -66,7 +69,7 @@ debug them live during the testing window.
 passes, form boilerplate, type definitions, empty/loading/error states, test
 scaffolding, config.
 
-Roughly **64 h [ME] / 27 h [AI]** across the plan.
+Roughly **70 h [ME] / 27 h [AI]** across the plan.
 
 ---
 
@@ -77,33 +80,38 @@ Roughly **64 h [ME] / 27 h [AI]** across the plan.
 Phase numbers are the ones in the
 [roadmap](StudyMeet-Solo-Dev-Roadmap.md). The day tables below carry the same
 number in their **Phase** column. Phases 7, 9 and 12 have no tasks before
-Jan 8.
+launch.
 
 | Phase | Tasks | Est. | Planned | Status |
 |---|---|---|---|---|
 | Setup (no roadmap phase) | A1–A4 | 6 h | Dec 21 | ✅ Done Dec 21 |
 | 2 — Database (expiry gap) | B1, B2 | 3 h | Dec 22 | ✅ Done Dec 25 |
+| 3 — Auth (sign-in codes) | Q3 | 3 h | Jan 3–4 | Not started |
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
 | 5 — Feed & discovery | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | ✅ Done Dec 29 |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | Not started |
 | 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | Not started |
-| 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 7 | Not started |
-| 11 — Launch | L1–L5, P1–P3 | 8 h | Jan 3 – Jan 8 | Not started |
-| | **Total** | **90.5 h** (was 87.5) | | **38.5 h done, 52 h left** |
+| 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 9 | Not started |
+| 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Not started |
+| | **Total** | **96.5 h** (was 90.5) | | **38.5 h done, 58 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
 inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 
-### Where we are — Dec 29
+### Where we are — end of Dec 30
 
-Phase 5 closed two days after its planned Dec 27. Next is H1.
+Phase 5 closed on Dec 29, two days after its planned Dec 27. Phase 6 is next.
 
-**52 h of work is left and about 55 h is available** (10 days × 5.5 h,
-Dec 30 – Jan 8), plus whatever is left of Dec 29. That counts the Jan 2 buffer
-day and the Jan 5 catch-up day as working days, so there is about 3 h of slack.
-The feedback page (G3) took 3 h of it. The day headings below are the
-**original** dates and have not been moved. The Dec 26 decision to cut nothing
-still stands; if work slips further, use the cut list in §1.
+**Decided Dec 30:** ship on Jan 10 instead of Jan 8, and sign in with an emailed
+6-digit code instead of a magic link. The two days pay for Q1–Q4 (6 h): the
+domain, the email provider, the codes, and testing on real inboxes.
+
+**58 h of work is left and about 60.5 h is available** (11 days × 5.5 h,
+Dec 31 – Jan 10), so there is about 2.5 h of slack, plus any part of H1 and H2
+already written. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
+working days. The day headings up to Jan 2 are the **original** dates; from Jan 3
+on they are moved to the new ship date. If work slips further, use the cut list
+in §1.
 
 ### Day by day
 
@@ -228,19 +236,36 @@ buffer time.
 
 ### Sat Jan 2 — **BUFFER DAY**
 
-No tasks. This is the one that absorbs the join/leave week overrunning.
+This is the one that absorbs the join/leave week overrunning.
 
-### Sun Jan 3 — Production deploy prep (5 h)
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| Q1 — Choose the name and buy the domain. **Last day**; do it earlier if you can | 11 | 0.5 h | **ME** |
+
+### Sun Jan 3 – Mon Jan 4 — Email and sign-in codes (5.5 h)
+
+| Task | Phase | Est. | Who |
+|---|---|---|---|
+| Q2 — Resend, DNS records, custom SMTP in Supabase | 11 | 1.5 h | **ME** |
+| Q3 — Sign in with a 6-digit code instead of a magic link | 3 | 3 h | **ME** |
+| Q4 — Test on real UofT inboxes, including a brand-new account | 11 | 1 h | **ME** |
+
+**Why before the deploy:** Supabase's built-in email only reaches members of the
+Supabase project, so no tester could sign in without Q2. L2 also needs the
+domain. Do Q2 first, so the domain can finish verifying while you build Q3. The
+other 5.5 h of these two days is for work running late from the week before.
+
+### Tue Jan 5 — Production deploy prep (5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
 | L1 — Secret audit | 11 | 1 h | **ME** |
-| L2 — Vercel production env + build, cloud auth Site URL + redirect URLs | 11 | 1.5 h | **ME** |
+| L2 — Vercel production env + build, connect the domain, cloud auth Site URL | 11 | 1.5 h | **ME** |
 | L3 — Migrations applied to cloud Supabase, replay verified | 11 | 1.5 h | **ME** |
 | L4 — Seed prod: UTM course catalog + `app_settings` | 11 | 1 h | **ME** |
-| L5 — Roll back the local multi-user setup (`*.localhost`), once testing is on cloud | 11 | 5 min | **ME** |
+| L5 — Roll back the local multi-user setup (`*.localhost`), once Q3 works | 11 | 5 min | **ME** |
 
-### Mon Jan 4 — RLS verification (6 h)
+### Wed Jan 6 — RLS verification (6 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
@@ -261,32 +286,33 @@ The M2 matrix, run as five logins rather than five SQL queries:
 For every "hidden" cell, also paste the session's `/sessions/[id]` URL directly
 and confirm the access-denied page — not a 404, and not the session.
 
-### Tue Jan 5 — **CATCH-UP DAY** (5.5 h unallocated)
+### Thu Jan 7 — **CATCH-UP DAY** (5.5 h unallocated)
 
 Absorb anything that ran long. If nothing did, start POST-MVP item 1 on a branch
 — but it does not merge before the freeze.
 
-### Wed Jan 6 — **FEATURE FREEZE** + core QA (5 h)
+### Fri Jan 8 — **FEATURE FREEZE** + core QA (5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
 | N1 — Full core-flow pass, all five accounts | 10 | 5 h | **ME** |
 
-Sign up → magic link → onboarding → feed → create → browse → join → leave →
+Sign up → emailed code → onboarding → feed → create → browse → join → leave →
 solo-cancel, for each account. Log every defect. Fix only P0s today.
 
-### Thu Jan 7 — Mobile QA + P0 fixes (5 h)
+### Sat Jan 9 — Mobile QA + P0 fixes (5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
 | O1 — Real-phone QA against the preview URL | 10 | 2.5 h | **ME** |
-| O2 — Fix P0s from Jan 6–7 | 10 | 2.5 h | **ME** |
+| O2 — Fix P0s from Jan 8–9 | 10 | 2.5 h | **ME** |
 
-Test the magic-link round trip on an actual phone. A link that opens in a
-different browser than the one that requested it is the single most likely
-launch-day failure, and devtools will not show it to you.
+Test the emailed code on an actual phone: request it, read it in the
+notification or the mail app, come back and type it in. Codes remove the old
+different-browser failure. What is left to break is the email landing in junk, or
+the page losing the code step while you are in the mail app.
 
-### Fri Jan 8 — **SHIP** (3 h)
+### Sun Jan 10 — **SHIP** (3 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
@@ -298,7 +324,7 @@ launch-day failure, and devtools will not show it to you.
 
 ## 4. What is deliberately not in the MVP
 
-### POST-MVP — Jan 9–30, during the testing window
+### POST-MVP — Jan 11–30, during the testing window
 
 1. **Host edits session details** (time, location, booking, spots, note) with
    email notification to joined members — PRD §3.5.1
@@ -307,7 +333,8 @@ launch-day failure, and devtools will not show it to you.
    only
 4. **Reporting UI, warnings, suspension workflow, appeals** (Phase 8)
 5. **Realtime spot counts** via Supabase Realtime subscriptions
-6. **Email notification worker** draining `outbound_notifications`
+6. **Email notification worker** draining `outbound_notifications`. It can send
+   through Resend (Q2), but shares its 100-a-day free limit with sign-in codes
 7. **Remaining filters** — date range, location type, spots, gender override —
    *cut #1*
 8. **My Sessions upcoming/past split** — *cut #3*
@@ -344,11 +371,11 @@ it through the real UI before launch.
 
 ---
 
-## 5. Jan 9–30 — the testing window
+## 5. Jan 11–30 — the testing window
 
 Budget: **10–20 hrs/week**, so roughly 30–60 h across the three weeks.
 
-### Week 1 (Jan 9–16) — recruit, watch, fix
+### Week 1 (Jan 11–17) — recruit, watch, fix
 
 **Recruiting the first testers.** Aim for 15–25 people, not hundreds. The
 constraint is not signups, it is *density*: two students in the same course at
@@ -381,7 +408,7 @@ sessions; twenty users across four large first-year courses produces real ones.
 **Fix work.** Reserve the whole first week for P0s and friction from real use.
 Do not start POST-MVP features in week 1.
 
-### Weeks 2–3 (Jan 17–30) — POST-MVP, in this order
+### Weeks 2–3 (Jan 18–30) — POST-MVP, in this order
 
 | Order | Item | Est. | Why here |
 |---|---|---|---|

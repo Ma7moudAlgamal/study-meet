@@ -7,17 +7,16 @@
 
 > ## ⚠️ This roadmap is now subordinate to a fixed ship date
 >
-> **Updated 2026-12-20. MVP ships Thursday, January 8, 2027** — the day before
-> winter term starts. Feature freeze Jan 6. Testing with real UTM students
-> Jan 9–30.
+> **Updated 2026-12-30. MVP ships Sunday, January 10, 2027** (was January 8).
+> Feature freeze Jan 8. Testing with real UTM students Jan 11–30.
 >
 > The full-scope sequencing below (Phases 1–12, ~190–250 h) is **no longer the
 > plan of record**. It is kept as the reference for what the complete product
-> is, and for hour estimates. What actually ships on Jan 8 is defined by the
+> is, and for hour estimates. What actually ships on Jan 10 is defined by the
 > scope split in §0.1 of this document, and executed via:
 >
 > - **[TODO.md](TODO.md)** — the ordered MUST-SHIP task list (1–3 h tasks)
-> - **[MVP_PLAN.md](MVP_PLAN.md)** — the day-by-day Dec 21 → Jan 8 schedule
+> - **[MVP_PLAN.md](MVP_PLAN.md)** — the day-by-day Dec 21 → Jan 10 schedule
 >
 > Where this document and those two disagree about scope or timing, **those two
 > win.** Where they disagree about *what a feature is*, **PRD v2.3 wins.**
@@ -40,7 +39,7 @@ Every remaining item is sorted into one of three buckets. Budget:
 19 days × 5.5 focused h = 104.5 h gross, 93.5 h net of two buffer days, against
 88 h of named MUST-SHIP tasks.
 
-### MUST SHIP by Jan 8
+### MUST SHIP by Jan 10
 
 | Ref | Item | Est. | Phase origin |
 |---|---|---|---|
@@ -56,13 +55,14 @@ Every remaining item is sorted into one of three buckets. Budget:
 | J/K | `/suspended` page + **AUTH-9 suspension guard in `proxy.ts`** | 4 h | 8 |
 | G | Feedback page in the app (tester feedback + abuse intake) | 5 h | new |
 | K | App-wide mobile/tablet/desktop pass | 4 h | 5/10 |
+| Q | Domain, email provider (Resend), sign-in with an emailed code instead of a magic link — added Dec 30 | 6 h | 3/11 |
 | L | Production deploy: secret audit, Vercel env, cloud migrations, prod seed | 5 h | 11 |
 | M | RLS verified through the real UI with all five test accounts | 6 h | 10 |
 | N/O | Feature freeze, core-flow QA, mobile QA, P0 fixes | 10 h | 10 |
 | P | Ship: `dev` → `main`, live smoke test, backups confirmed | 3 h | 11 |
-| | **Total** | **88 h** | |
+| | **Total** (was 88 h before the feedback page grew and Q was added) | **96.5 h** | |
 
-### POST-MVP — Jan 9–30, during the testing window
+### POST-MVP — Jan 11–30, during the testing window
 
 Host edits session details · host removes a member *(cut #2)* · in-session chat
 (Phase 7) · reporting UI, warnings, suspension workflow, appeals (Phase 8) ·
@@ -97,16 +97,16 @@ and 6 in the POST-MVP list, and are marked at their task sites in
 |---|---|
 | 1 — UI/Design System | **Done** |
 | 2 — DB schema, triggers, RLS, RPCs | **Done** (session-expiry gap closed by B1/B2, Dec 25) |
-| 3 — Auth & onboarding | **Done** (AUTH-9 suspension guard outstanding → MUST-SHIP) |
+| 3 — Auth & onboarding | **Done** (AUTH-9 suspension guard and sign-in codes outstanding → MUST-SHIP) |
 | 4 — Session creation | **Done** (Dec 26) |
 | 5 — Feed & discovery | **NEXT — MUST SHIP**, reduced (course filter only, no realtime, 50-row cap) |
 | 6 — Joining & lifecycle | **MUST SHIP**, reduced (no host edit, no remove-member) |
 | 7 — In-session chat | **POST-MVP** |
 | 8 — Trust & safety | **Split:** `/suspended` + AUTH-9 guard MUST SHIP; reporting, warnings, appeals POST-MVP |
 | 9 — Admin console | **POST-MVP** (`/admin/users` → LATER) |
-| 10 — QA & security pass | **Reduced to MUST SHIP:** Jan 6–7 core-flow + mobile QA; full PRD checklist → LATER |
-| 11 — Launch | **MUST SHIP** Jan 8 |
-| 12 — Post-launch ops | Starts Jan 9 |
+| 10 — QA & security pass | **Reduced to MUST SHIP:** Jan 8–9 core-flow + mobile QA; full PRD checklist → LATER |
+| 11 — Launch | **MUST SHIP** Jan 10 |
+| 12 — Post-launch ops | Starts Jan 11 |
 
 ---
 
@@ -197,13 +197,14 @@ This is the highest-risk, least-fun phase, and it's worth front-loading it exact
 **Estimated time: 8–12 hrs (~1 week)**
 
 > **MVP status: DONE**, except AUTH-9 (suspended users blocked at the middleware
-> layer), which is MUST-SHIP item K1 on Jan 1. See §0.1.
+> layer), MUST-SHIP item K1 on Jan 1, and sign-in codes replacing the magic
+> link, MUST-SHIP item Q3 on Jan 3–4. See §0.1.
 
 ### 1. Overview & Goal
 Get a real user from "types their UTM email" to "lands on the feed, fully onboarded." This is usually faster than it sounds because Supabase Auth does the heavy lifting — most of the time here is wiring and testing the redirect/guard logic.
 
 ### 2. Key Deliverables
-- Sign-in form with magic link, client-side domain check.
+- Sign-in form with an emailed one-time code (built first as a magic link), client-side domain check.
 - Middleware: unauthenticated → sign-in; onboarding-incomplete → forced onboarding redirect.
 - Onboarding form (name, gender, up to 6 courses) wired to the Phase 2 triggers.
 - Redirect to feed on completion.
@@ -330,7 +331,7 @@ The trickiest UX logic in the app: host control that disappears live the instant
 ## Phase 7: In-Session Chat
 **Estimated time: 10–16 hrs (~1–1.5 weeks)**
 
-> **MVP status: POST-MVP** (Jan 9–30, item 2). Schema and grace-period RLS
+> **MVP status: POST-MVP** (Jan 11–30, item 2). Schema and grace-period RLS
 > already exist; this is UI only. See §0.1.
 
 ### 1. Overview & Goal
@@ -364,7 +365,7 @@ A scoped, Realtime chat with a post-session grace period. Smaller than it looks 
 > **MVP status: SPLIT.** The `/suspended` page and the AUTH-9 suspension guard
 > in `proxy.ts` MUST SHIP. Reporting UI, warnings, the suspension workflow and
 > appeals are POST-MVP (item 3). Gender enforcement itself is already live at the
-> DB layer and is verified through the UI on Jan 4. Ignore the restricted-user
+> DB layer and is verified through the UI on Jan 6. Ignore the restricted-user
 > and join-poll text below. See §0.1.
 
 ### 1. Overview & Goal
@@ -439,8 +440,8 @@ The internal control surface — four simple, password-gated pages. This is usua
 ## Phase 10: Quality Assurance, Edge Cases & Security Pass
 **Estimated time: 15–22 hrs (~1.5–2 weeks)**
 
-> **MVP status: REDUCED TO MUST SHIP.** Jan 6 feature freeze, Jan 6–7 core-flow
-> and mobile QA with all five test accounts, plus the Jan 4 RLS matrix through
+> **MVP status: REDUCED TO MUST SHIP.** Jan 8 feature freeze, Jan 8–9 core-flow
+> and mobile QA with all five test accounts, plus the Jan 6 RLS matrix through
 > the real UI. The full PRD §3.1–§3.9 / §6.2 / §6.3 checklist is LATER. See §0.1.
 
 ### 1. Overview & Goal
@@ -471,7 +472,7 @@ A solo-scale version of a QA pass: no dedicated QA environment or team, but a de
 ## Phase 11: Launch
 **Estimated time: 6–10 hrs active work, plus a ~1–2 week closed-beta observation window**
 
-> **MVP status: MUST SHIP — Jan 8, 2027.** Uptime monitoring is POST-MVP.
+> **MVP status: MUST SHIP — Jan 10, 2027.** Uptime monitoring is POST-MVP.
 > See [MVP_PLAN.md](MVP_PLAN.md) for the deploy-day task list.
 
 ### 1. Overview & Goal
@@ -504,7 +505,7 @@ Push `dev` to `main`, watch it closely for a bit, then open it up. As a solo dev
 ## Phase 12: Post-Launch — Keeping It Alive
 **Estimated time: ~3–5 hrs to set up the habits, then ongoing light maintenance (budget ~2–4 hrs/week afterward, less than the build phases)**
 
-> **MVP status: starts Jan 9, 2027**, alongside the testing window. See §5 of
+> **MVP status: starts Jan 11, 2027**, alongside the testing window. See §5 of
 > [MVP_PLAN.md](MVP_PLAN.md) for tester recruiting and feedback
 > collection.
 
@@ -546,7 +547,7 @@ semester. It is **not** the plan of record — see §0.1 and
 | **Total build** | **1–11** | **~15–19 weeks** |
 | Ongoing | 12 | indefinite, ~2–4 hrs/week |
 
-The Jan 8 plan does not compress that 15–19 weeks into three. It ships a
+The Jan 10 plan does not compress that 15–19 weeks into three. It ships a
 deliberately narrower product — Phases 7, 8 (most of it) and 9 are explicitly
 out — and relies on Phases 1–3 already being done and Phase 2's database rules
 already being tested (2,408 lines / 14 groups in `scripts/db_tests.ts`).

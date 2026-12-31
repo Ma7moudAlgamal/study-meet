@@ -20,15 +20,15 @@ This is a **learning project**. The user is building this app themselves in orde
 
 ## What This App Is
 
-StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` magic-link auth.
+StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` email sign-in: a magic link today, a 6-digit emailed code by launch (TODO **Q3**). "StudyMeet" may still be renamed (TODO **Q1**).
 
 ### Which document wins
 
 | Question | Authority |
 |---|---|
-| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.4) — always authoritative |
-| **What ships by Jan 8 and in what order** | `docs/TODO.md` (ordered MUST-SHIP tasks) |
-| **When each task happens, and who writes it** | `docs/MVP_PLAN.md` (day-by-day Dec 21 → Jan 8) |
+| **What a feature is / should do** | `docs/StudyMeet-PRD.md` (v2.5) — always authoritative |
+| **What ships by Jan 10 and in what order** | `docs/TODO.md` (ordered MUST-SHIP tasks) |
+| **When each task happens, and who writes it** | `docs/MVP_PLAN.md` (day-by-day Dec 21 → Jan 10) |
 | **Full-product scope, hour estimates, scope split** | `docs/StudyMeet-Solo-Dev-Roadmap.md` — see its §0.1 |
 
 > **Important:** the roadmap is the oldest of these. Its Phase 6 and Phase 8 descriptions still reference the removed "restricted user", "join polls", and "request-to-join" workflows — **ignore those references**. On scope and timing it is now subordinate to `docs/TODO.md` and `docs/MVP_PLAN.md`; its per-phase `MVP status:` banners say which bucket each phase fell into.
@@ -47,16 +47,18 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2026-12-29) — shipping to a fixed date
+## Current State (as of 2026-12-30) — shipping to a fixed date
 
-**MVP ships Thursday, January 8, 2027** (day before winter term). Feature freeze
-Jan 6. Real-student testing Jan 9–30 at 10–20 hrs/week. Budget to launch: ~88 h
-of must-ship work against ~93.5 h available, so the scope split is load-bearing —
+**MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 58 h of must-ship
+work is left against ~60.5 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
 **Progress:** Phase 5 closed Dec 29. Next is Phase 6 (H1, H2), then the
-feedback page (G3a, G3b). About 52 h of work is left, with about 3 h of slack. The phase → task table is
-in `docs/MVP_PLAN.md` §3.
+feedback page (G3a, G3b). Domain, Resend and sign-in codes (Q1–Q4) come on
+Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
+blockers: Supabase's built-in email only reaches members of the Supabase project.
+The phase → task table is in `docs/MVP_PLAN.md` §3.
 
 Read `docs/TODO.md` and `docs/MVP_PLAN.md` before suggesting any work. The table below
 is a summary of them, not a second source of truth.
@@ -67,16 +69,16 @@ is a summary of them, not a second source of truth.
 |---|---|
 | 1 — UI/Design system | Done |
 | 2 — DB schema, triggers, RLS, RPCs | Done |
-| 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) |
+| 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) and sign-in codes (Q3) |
 | 4 — Session creation | Done (Dec 26) |
 | 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
 | 6 — Joining & lifecycle | **NEXT — MUST SHIP, reduced** — join/leave/solo-cancel/My Sessions; no host edit, no remove-member |
-| 7 — In-session chat | POST-MVP (Jan 9–30) |
+| 7 — In-session chat | POST-MVP (Jan 11–30) |
 | 8 — Trust & safety | **Split** — feedback page, `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
-| 10 — QA | Reduced to the Jan 4 RLS matrix + Jan 6–7 QA; full PRD checklist LATER |
-| 11 — Launch | Jan 8 |
-| 12 — Post-launch ops | Starts Jan 9 |
+| 10 — QA | Reduced to the Jan 6 RLS matrix + Jan 8–9 QA; full PRD checklist LATER |
+| 11 — Launch | Jan 10 |
+| 12 — Post-launch ops | Starts Jan 11 |
 
 ### Known gaps
 
@@ -115,7 +117,7 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` routes are still guarded per-page rather than in middleware, in three files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
 
 ### Suspended users
-`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. Not yet built: the `/suspended` page (TODO **J3**) and AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). Both MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever on Jan 8.
+`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. Not yet built: the `/suspended` page (TODO **J3**) and AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). Both MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever at launch.
 
 ---
 
@@ -165,4 +167,4 @@ npm run db:clean-users   # clean local test users
 - `main` — production, Vercel auto-deploy
 - `dev` — integration branch
 - `phase/XX-name` or `feature/XX` — feature branches off `dev`
-- Merge `dev → main` only at phase checkpoints (every 2–3 phases). The next and most important one is the **Jan 8 production deploy** (TODO **P1**).
+- Merge `dev → main` only at phase checkpoints (every 2–3 phases). The next and most important one is the **Jan 10 production deploy** (TODO **P1**).

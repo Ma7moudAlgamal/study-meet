@@ -1,13 +1,13 @@
-# TODO — MUST SHIP by Thu Jan 8, 2027
+# TODO — MUST SHIP by Sun Jan 10, 2027
 
 **This file holds MUST-SHIP work only.** Everything deferred lives in
 [MVP_PLAN.md](MVP_PLAN.md) (POST-MVP / LATER sections) and in the
 roadmap's scope table. The pre-freeze backlog is archived at
 [archive/TODO-prefreeze-backup.md](archive/TODO-prefreeze-backup.md).
 
-- **Ship date:** Thursday, January 8, 2027
-- **Feature freeze:** Tuesday, January 6, 2027
-- **Budget:** ~5–6 focused hrs/day, no days off → ~88 h committed, ~93.5 h available
+- **Ship date:** Sunday, January 10, 2027 (moved from Jan 8 on Dec 30, to fit section Q)
+- **Feature freeze:** Friday, January 8, 2027
+- **Budget:** ~5–6 focused hrs/day, no days off. Hours left are in [MVP_PLAN.md §3](MVP_PLAN.md)
 - **Day-by-day schedule:** [MVP_PLAN.md](MVP_PLAN.md)
 
 Legend: **[ME]** = you write it (auth, RLS, triggers, session-control, anything
@@ -18,8 +18,11 @@ Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
 **Progress (Dec 29):** A–F, G1 and G2 done, which closes Phases 4 and 5. Next is
-Phase 6 (H1, H2), then the feedback page (G3a, G3b). Section dates are the original plan; work is about three days
-behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
+Phase 6 (H1, H2), then the feedback page (G3a, G3b). Section dates up to Jan 2 are
+the original plan and work is about three days behind them; from Jan 3 on they
+match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
+
+**Has a deadline outside the task order:** buy the domain (**Q1**) by Jan 2.
 
 ---
 
@@ -186,7 +189,7 @@ behind them, see [MVP_PLAN.md §3](MVP_PLAN.md).
 A `/feedback` page for signed-in students, saved to the database. Chosen over a
 Google Form because the sender is known for certain, which matters when a report
 can lead to a suspension. It is the only tester-feedback and abuse-intake path
-shipping on Jan 8, since the reporting UI is POST-MVP (see the trade-off note in
+shipping at launch, since the reporting UI is POST-MVP (see the trade-off note in
 [MVP_PLAN.md](MVP_PLAN.md)). Keep it to a type, a message and the page they came
 from: no screenshots, statuses or admin screen.
 
@@ -254,7 +257,7 @@ from: no screenshots, statuses or admin screen.
       In `src/proxy.ts`: check `is_suspended` / `suspended_until` and redirect
       every protected route to `/suspended`. Also add `/sessions/**` to the
       protected matcher — it is currently guarded per-page in three files, which
-      will drift. This is the only safety lever shipping on Jan 8, because the
+      will drift. This is the only safety lever shipping at launch, because the
       reporting and suspension UI are POST-MVP; suspending a bad actor is done by
       SQL and this guard is what makes it bite.
 - [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
@@ -266,9 +269,72 @@ from: no screenshots, statuses or admin screen.
 
 ## Jan 2 — BUFFER DAY (no tasks)
 
+Last day to buy the domain (Q1).
+
 ---
 
-## L. Production deploy prep — Jan 3 (5 h)
+## Q. Domain, email and sign-in codes — Jan 3–4 (6 h)
+
+Added Dec 30. Two reasons it can't wait until after launch:
+
+- **Supabase's built-in email only sends to members of the Supabase project**, at
+  2 emails an hour. Every other student gets an error and can't sign in.
+- **Magic links break easily.** A mail scanner can open the link first and use it
+  up, and the link only works in the browser that asked for it. A typed code has
+  neither problem.
+
+- [ ] **Q1 — Choose the name and buy the domain (0.5 h) [ME]** · Phase 11
+      **By Jan 2**, ahead of the rest of this section. The name is still open.
+      `studymeet.com` is taken. Unregistered on Dec 30: `studymeet.ca`,
+      `coursegather.com`, `studyhang.com`, `studyandmeet.com`,
+      `studyarbor.com`, `thestudycommons.com`.
+      A `.com` is about US$11 a year. A `.ca` is about US$9, but an individual
+      must be a Canadian citizen or a permanent resident living in Canada.
+      Compare the renewal price, not just the first year. Skip paid extras and
+      turn on auto-renew: if the domain lapses, sign-in emails stop.
+      If the name changes, replace "StudyMeet" in `src/` (five files).
+- [ ] **Q2 — Resend + DNS + Supabase SMTP (1.5 h) [ME]** · Phase 11
+      Add the domain in Resend, then add the SPF, DKIM and DMARC records it needs
+      at the registrar, and wait for it to show as verified. Enter Resend's SMTP
+      details in the cloud Supabase dashboard. The Resend key lives only there,
+      never in the repo.
+      Then raise Supabase's email limit (Authentication → Rate Limits). It starts
+      at 30 an hour with custom SMTP, and one post in a course chat could pass
+      that. Resend's free tier allows 100 emails a day, 3,000 a month.
+- [ ] **Q3 — Sign in with a 6-digit code (3 h) [ME]** · Phase 3
+      Replaces the magic link (PRD §3.1, AUTH-1 and AUTH-10). `signInWithOtp`
+      stays; the form gets a second step that takes the code and calls
+      `verifyOtp({ email, token, type: "email" })`.
+      - **Email templates:** use `{{ .Token }}` and remove
+        `{{ .ConfirmationURL }}`. Don't send both: a scanner opening the link
+        can use up the code. Put the code in the subject so it shows in the phone
+        notification.
+      - **Change two templates, "Magic link" and "Confirm sign up".** A
+        first-time user can get the second one. Local has
+        `enable_confirmations = false`, so local testing may never show it.
+      - Set them locally in `supabase/config.toml` and again in the cloud
+        dashboard. Set the code expiry to 10 minutes in both (`otp_expiry`,
+        3600 today).
+      - **After a correct code**, send the user to `/onboarding`, which already
+        forwards to `/feed` if they have a profile. The callback route did this
+        before, and codes never reach it.
+      - **Form:** `autocomplete="one-time-code"`, `inputmode="numeric"`, a
+        resend button with a wait, a way to change the email, and clear messages
+        for a wrong code and an expired one.
+      - **Remove what links needed**, once codes work: `emailRedirectTo`,
+        `src/app/auth/callback/route.ts`, and its error names in `src/proxy.ts`.
+        L5 can be done at the same time.
+- [ ] **Q4 — Test on real UofT inboxes (1 h) [ME]** · Phase 11
+      On the cloud project, with at least two real `@mail.utoronto.ca` accounts,
+      one of them brand new to the app and neither a member of the Supabase
+      project. Check that it lands in the inbox and not junk, that the sender and
+      design look right, that the code shows in the phone notification, and that
+      a wrong and an expired code are both refused. New domains have no
+      reputation yet, so some junk filtering is possible even with correct DNS.
+
+---
+
+## L. Production deploy prep — Jan 5 (5 h)
 
 - [ ] **L1 — Secret audit (1 h) [ME]** · Phase 11
       Confirm `.env*` is untracked (it is, via `.gitignore`), that no key is
@@ -278,11 +344,11 @@ from: no screenshots, statuses or admin screen.
 - [ ] **L2 — Vercel production env + cloud auth URLs (1.5 h) [ME]** · Phase 11
       Set production env vars, confirm `npm run build` succeeds on Vercel.
       Include `NEXT_PUBLIC_FEEDBACK_URL`, the fallback feedback form (G3b).
+      Connect the domain from Q1 to the Vercel project.
       In the cloud Supabase dashboard (Authentication → URL Configuration), set
-      the Site URL to the production address and add its `/auth/callback` to the
-      redirect URLs. Add the Vercel preview address too, since O1 tests on it.
-      `supabase/config.toml` only covers local. Without this, magic links send
-      testers to the wrong place. Check it by signing in once with a real email.
+      the Site URL to that domain. Codes need no redirect URLs; if Q3 has not
+      shipped, add `/auth/callback` for the production and preview addresses.
+      Check it by signing in once with a real email.
 - [ ] **L3 — Apply migrations to cloud Supabase (1.5 h) [ME]** · Phase 11
       Verify they replay cleanly from scratch, including the expiry and host-name migrations.
       Check that `private` is not in the cloud project's exposed API schemas.
@@ -291,17 +357,16 @@ from: no screenshots, statuses or admin screen.
       `app_settings` row (id=1) with the final caps you want testers to live
       under.
 - [ ] **L5 — Roll back the local multi-user setup (5 min) [ME]** · Phase 11
-      Do this once testing has moved to cloud with real emails. In
+      Do this once Q3 works: with codes, nothing redirects any more. In
       `supabase/config.toml`, remove `http://*.localhost:3000/auth/callback`
       from `additional_redirect_urls`, and the TEMPORARY comment above it. It is
       there so each tab can be a different user (`bob.localhost:3000`,
       `carol.localhost:3000`). Never add it to the cloud project's redirect URLs.
-      Keep the path-only redirects in `src/app/auth/callback/route.ts`; those are
-      not temporary.
+      Codes still work on those addresses without it.
 
 ---
 
-## M. RLS verification through the real UI — Jan 4 (6 h)
+## M. RLS verification through the real UI — Jan 6 (6 h)
 
 - [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]** · Phase 10
       All 18 groups green. The script currently refuses any non-local Supabase
@@ -318,33 +383,34 @@ from: no screenshots, statuses or admin screen.
 
 ---
 
-## Jan 5 — CATCH-UP DAY (5.5 h, unallocated)
+## Jan 7 — CATCH-UP DAY (5.5 h, unallocated)
 
 Absorb whatever ran long. If nothing did, start POST-MVP item 1 (host edit
 session details) — but do not merge it before the freeze.
 
 ---
 
-## N. Feature freeze + QA — Jan 6 (5 h)
+## N. Feature freeze + QA — Jan 8 (5 h)
 
 - [ ] **N1 — FEATURE FREEZE. Core-flow QA, every account (5 h) [ME]** · Phase 10
-      Fresh account: sign up → magic link → onboarding → feed → create → browse →
+      Fresh account: sign up → emailed code → onboarding → feed → create → browse →
       join → leave → solo-cancel. Run it for all five test accounts. Log every
       defect; fix only P0s today.
 
 ---
 
-## O. Mobile QA + P0 fixes — Jan 7 (5 h)
+## O. Mobile QA + P0 fixes — Jan 9 (5 h)
 
 - [ ] **O1 — Mobile QA on a real phone (2.5 h) [ME]** · Phase 10
-      Against the Vercel preview URL, not just devtools. Magic-link redirect back
-      into a mobile browser is the thing most likely to be broken.
-- [ ] **O2 — Fix P0s found Jan 6–7 (2.5 h) [ME]** · Phase 10
+      Against the Vercel preview URL, not just devtools. Include signing in with an
+      emailed code: leaving for the mail app and coming back must not lose the
+      code step.
+- [ ] **O2 — Fix P0s found Jan 8–9 (2.5 h) [ME]** · Phase 10
       Data loss, auth bypass, crashes, anything that blocks sign-up → join.
 
 ---
 
-## P. Ship — Jan 8 (3 h)
+## P. Ship — Jan 10 (3 h)
 
 - [ ] **P1 — Merge `dev` → `main`, confirm Vercel deploy (1 h) [ME]** · Phase 11
 - [ ] **P2 — Live smoke test (1.5 h) [ME]** · Phase 11
