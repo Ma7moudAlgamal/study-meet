@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
-import { getSessionBadge } from "@/lib/session-status";
+import { RefreshOnFocus } from "@/components/refresh-on-focus";
+import { getSessionBadge, hasSessionEnded } from "@/lib/session-status";
 import type { SessionBooking, SessionRelationship } from "@/types";
 import { JoinPanel } from "./join-panel";
 import { SessionDetails } from "./session-details";
@@ -112,19 +113,22 @@ export default async function SessionPage({
 
   // Once a session has ended, nobody can leave it: that would erase it from their
   // history.
-  const isActive = status !== "Cancelled" && status !== "Completed";
+  const isActive = !hasSessionEnded(session);
   const canCancel = isActive && isHost && joinedCount <= 1;
   const canLeave = isActive && relationship !== "none" && !canCancel;
 
   return (
     <div className="flex-1 bg-slate-50">
+      <RefreshOnFocus />
       <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-6">
         <Link
-          href="/feed"
+          // The feed leaves out sessions they're in, so go back to the page
+          // that lists this one.
+          href={relationship === "none" ? "/feed" : "/sessions/mine"}
           className="inline-flex items-center gap-1.5 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} aria-hidden className="size-4" />
-          Back to sessions
+          {relationship === "none" ? "Back to sessions" : "Back to My Sessions"}
         </Link>
 
         <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">

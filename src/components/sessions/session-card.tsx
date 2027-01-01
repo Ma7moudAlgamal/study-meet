@@ -9,14 +9,14 @@ import {
   RoomBookedTag,
 } from "@/components/sessions/session-tags";
 import { getLocationIcon } from "@/lib/session-location";
-import { getSessionBadge } from "@/lib/session-status";
+import { getSessionBadge, hasSessionEnded } from "@/lib/session-status";
 import { formatSessionTime } from "@/lib/session-time";
 import { cn } from "@/lib/utils";
 import type { SessionCardData } from "@/types";
 
 type SessionCardProps = {
   session: SessionCardData;
-  /** The viewer's own link to this session, if any. Shown as a badge. */
+  /** Shown as a badge on My Sessions. The feed only has sessions they're not in. */
   membership?: "Hosting" | "Joined" | null;
 };
 
@@ -58,10 +58,13 @@ export function SessionCard({ session, membership }: SessionCardProps) {
         </Detail>
       </ul>
 
-      <SpotsBar
-        remaining={session.spots_remaining}
-        total={session.spots_total}
-      />
+      {/* Open spots mean nothing once a session is over. */}
+      {!hasSessionEnded(session) && (
+        <SpotsBar
+          remaining={session.spots_remaining}
+          total={session.spots_total}
+        />
+      )}
 
       {session.note && (
         <p className="mt-4 rounded-md bg-slate-50 px-2.5 py-2">

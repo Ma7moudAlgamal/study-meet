@@ -17,9 +17,9 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 30):** A–G, H1 and H2 done, including the feedback page (G3a, G3b).
-Phases 4 and 5 are closed. Next is the rest of Phase 6 (I1–J2). Section dates up to Jan 2 are
-the original plan and work is about three days behind them; from Jan 3 on they
+**Progress (Dec 31):** A–I, J1 and J2 done. Phases 4, 5 and 6 are closed. Next is the
+suspended page (J3), then K1. Section dates up to Jan 2 are
+the original plan and work is about a day behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
 **Has a deadline outside the task order:** buy the domain (**Q1**) by Jan 2.
@@ -218,17 +218,21 @@ statuses or admin screen.
 
 ## I. Leave, freshness, host cancel — Dec 30 (6 h)
 
-- [ ] **I1 — Leave action + confirm dialog (2 h) [ME]** · Phase 6
+- [x] **I1 — Leave action + confirm dialog (2 h) [ME]** · Phase 6
       DELETE the user's own `session_members` row.
       `handle_session_member_departure()` already restores the spot, un-fulls the
       session, transfers host to the earliest `joined_at` member, and deletes the
       session when the last member leaves — do not reimplement any of that in the
       client.
-- [ ] **I2 — Refetch on focus (2 h) [AI]** · Phase 6
+      > Migration `20261231140223` makes that trigger lock the session before
+      > reading it. Without it, a host and the last member leaving at the same
+      > moment left an empty session behind. On the local database only until L3.
+- [x] **I2 — Refetch on focus (2 h) [AI]** · Phase 6
       Re-run the feed/detail query on window focus so spot counts stay roughly
       fresh.
+      > `<RefreshOnFocus />`, on the feed, session page and My Sessions.
       > **CUT → POST-MVP:** Supabase Realtime subscriptions for live spot counts.
-- [ ] **I3 — Host cancel action (2 h) [ME]** · Phase 6
+- [x] **I3 — Host cancel action (2 h) [ME]** · Phase 6
       Host-only "Cancel session", rendered only while the host is the sole
       accepted member. Confirmation dialog required.
       > **CUT → POST-MVP (cut #2):** host "remove member" action. Keep leave and
@@ -238,11 +242,11 @@ statuses or admin screen.
 
 ## J. Host cancel verify, My Sessions, suspended page — Dec 31 (5 h)
 
-- [ ] **J1 — Verify cancellation protection (1 h) [ME]** · Phase 6
+- [x] **J1 — Verify cancellation protection (1 h) [ME]** · Phase 6
       Confirm by direct API call that the DB rejects a cancel once a second
       member has joined (`enforce_cancellation_protection_trigger`), and surface
       that rejection in the UI rather than a generic failure.
-- [ ] **J2 — My Sessions (2 h) [AI]** · Phase 6
+- [x] **J2 — My Sessions (2 h) [AI]** · Phase 6
       `/sessions/mine` — a flat list of sessions the user hosts or has joined,
       reusing `SessionCard`.
       **Same task: start hiding hosted and joined sessions from the feed.** Until
@@ -266,7 +270,7 @@ statuses or admin screen.
       In `src/proxy.ts`: check `is_suspended` / `suspended_until` and redirect
       every protected route to `/suspended`. Also add `/sessions/**` and
       `/feedback` to the protected matcher — they are currently guarded per-page
-      in four files, which will drift. This is the only safety lever shipping at launch, because the
+      in five files, which will drift. This is the only safety lever shipping at launch, because the
       reporting and suspension UI are POST-MVP; suspending a bad actor is done by
       SQL and this guard is what makes it bite.
 - [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10

@@ -31,8 +31,8 @@
 
 ## 0.1 MVP Scope Split (as of 2026-12-20)
 
-> **Progress, 2026-12-26:** A, B and C are done, so Phase 4 is closed. Phase 5
-> is next. Live status and the phase → task table are in
+> **Progress, 2026-12-31:** Phases 1–6 are done, bar the sign-in codes (Q3) and
+> the AUTH-9 guard (K1). Live status and the phase → task table are in
 > [MVP_PLAN.md §3](MVP_PLAN.md).
 
 Every remaining item is sorted into one of three buckets. Budget:
@@ -294,8 +294,8 @@ The browse loop. Since the hard visibility rules (gender/course filtering) are a
 ## Phase 6: Joining, Threshold Control & Session Lifecycle
 **Estimated time: 18–25 hrs (~1.5–2 weeks)**
 
-> **MVP status: MUST SHIP (reduced).** Join, leave, solo-host cancel and a flat
-> My Sessions ship. Host *edit* and *remove member* are POST-MVP. Ignore the
+> **MVP status: DONE (Dec 31), reduced.** Tasks H1–J2. Join, leave, solo-host
+> cancel and a flat My Sessions. Host *edit* and *remove member* are POST-MVP. Ignore the
 > "threshold control", "request-to-join" and "restricted-user" text below —
 > PRD v2.3 replaced all of it with instant-join and a single persistent host.
 > See §0.1.

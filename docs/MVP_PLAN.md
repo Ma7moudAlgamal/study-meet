@@ -5,7 +5,7 @@ the domain, the email provider and sign-in codes (tasks Q1–Q4).
 **Feature freeze:** Friday, January 8, 2027.
 **Testing window:** January 11–30, 2027, with real UTM students.
 
-**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.6).
+**Authoritative docs:** product scope is [StudyMeet-PRD.md](StudyMeet-PRD.md) (v2.7).
 Phase sequencing and hour estimates come from
 [StudyMeet-Solo-Dev-Roadmap.md](StudyMeet-Solo-Dev-Roadmap.md). The ordered task list is
 [TODO.md](TODO.md). This file is the schedule.
@@ -89,26 +89,27 @@ launch.
 | 3 — Auth (sign-in codes) | Q3 | 3 h | Jan 3–4 | Not started |
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
 | 5 — Feed & discovery | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | ✅ Done Dec 29 |
-| 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | H1, H2 done Dec 30 |
+| 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | ✅ Done Dec 31 |
 | 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | G3a, G3b done Dec 30 |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 9 | Not started |
 | 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Not started |
-| | **Total** | **96.5 h** (was 90.5) | | **49.5 h done, 47 h left** |
+| | **Total** | **96.5 h** (was 90.5) | | **58.5 h done, 38 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
 inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 
-### Where we are — end of Dec 30
+### Where we are — Dec 31
 
-Phase 5 closed on Dec 29, two days after its planned Dec 27. In Phase 6,
-H1 and H2 are done, and so is the feedback page (G3a, G3b). I1 is next.
+Phase 6 closed on Dec 31, its planned day: the core loop (sign up, find, join,
+leave) works end to end. The feedback page (G3a, G3b) is done too. J3 is next, the
+only task left from the Dec 31 plan.
 
 **Decided Dec 30:** ship on Jan 10 instead of Jan 8, and sign in with an emailed
 6-digit code instead of a magic link. The two days pay for Q1–Q4 (6 h): the
 domain, the email provider, the codes, and testing on real inboxes.
 
-**47 h of work is left and about 60.5 h is available** (11 days × 5.5 h,
-Dec 31 – Jan 10), so there is about 13.5 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
+**38 h of work is left and about 55 h is available** (10 days × 5.5 h,
+Jan 1 – Jan 10), so there is about 17 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
 working days. The day headings up to Jan 2 are the **original** dates; from Jan 3
 on they are moved to the new ship date. If work slips further, use the cut list
 in §1.
@@ -196,8 +197,8 @@ second week is the hard one.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| H1 — `joinSession` via the RPC, all exceptions mapped | 6 | 3 h | **ME** |
-| H2 — Join button: pending, optimistic, rollback | 6 | 3 h | **ME** |
+| ✅ H1 — `joinSession` via the RPC, all exceptions mapped | 6 | 3 h | **ME** |
+| ✅ H2 — Join button: pending, optimistic, rollback | 6 | 3 h | **ME** |
 
 **After H2: feedback page (5 h).** Moved here from Dec 27 and changed on Dec 29
 from an external form to a page in the app. It has no day of its own, so it uses
@@ -205,23 +206,23 @@ buffer time.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| G3a — `feedback` table: submit-only access, cooldown in the DB | 8 | 2 h | **ME** |
-| G3b — `/feedback` page, form, DB tests, fallback form link | 8 | 3 h | AI |
+| ✅ G3a — `feedback` table: submit-only access, cooldown in the DB | 8 | 2 h | **ME** |
+| ✅ G3b — `/feedback` page, form, DB tests, fallback form link | 8 | 3 h | AI |
 
 ### Wed Dec 30 — Leave, freshness, host cancel (6 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| I1 — Leave action + confirm dialog | 6 | 2 h | **ME** |
-| I2 — Refetch on focus **(realtime cut to POST-MVP)** | 6 | 2 h | AI |
-| I3 — Host cancel, solo-host only **(cut #2: no remove-member)** | 6 | 2 h | **ME** |
+| ✅ I1 — Leave action + confirm dialog | 6 | 2 h | **ME** |
+| ✅ I2 — Refetch on focus **(realtime cut to POST-MVP)** | 6 | 2 h | AI |
+| ✅ I3 — Host cancel, solo-host only **(cut #2: no remove-member)** | 6 | 2 h | **ME** |
 
 ### Thu Dec 31 — Verify, My Sessions, suspended page (5 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| J1 — Verify cancellation protection by direct API call | 6 | 1 h | **ME** |
-| J2 — My Sessions **(cut #3: flat list, no upcoming/past split)**; then hide hosted + joined sessions from the feed | 6 | 2 h | AI |
+| ✅ J1 — Verify cancellation protection by direct API call | 6 | 1 h | **ME** |
+| ✅ J2 — My Sessions **(cut #3: flat list, no upcoming/past split)**; then hide hosted + joined sessions from the feed | 6 | 2 h | AI |
 | J3 — `/suspended` page | 8 | 2 h | AI |
 
 **Milestone:** the full core loop — sign up → find → join → leave — is complete.

@@ -35,3 +35,12 @@ export function getSessionBadge(
   }
   return session.status === "full" ? "Full" : "Upcoming";
 }
+
+/** True once a session is over, whether it finished or was cancelled. */
+export function hasSessionEnded(
+  session: SessionTiming,
+  now: Date = new Date(),
+): boolean {
+  const status = getSessionBadge(session, now);
+  return status === "Completed" || status === "Cancelled";
+}

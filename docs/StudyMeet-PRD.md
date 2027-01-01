@@ -1,6 +1,6 @@
 # StudyMeet — Product Requirements Document
 
-**Version:** 2.6 (Incorporates review feedback — supersedes v2.5, v2.4, v2.3, v2.2, v2.1, v2.0, and v1.0)
+**Version:** 2.7 (Incorporates review feedback — supersedes v2.6, v2.5, v2.4, v2.3, v2.2, v2.1, v2.0, and v1.0)
 **Document Owner:** Product & Engineering
 **Status:** Ready for Engineering Handoff
 
@@ -17,6 +17,8 @@
 **Changelog (v2.4 → v2.5):** Sign-in uses a 6-digit one-time code sent by email instead of a magic link (§3.1). Codes work across devices and browsers, and can't be used up by mail scanners that open links. Who can sign in is unchanged.
 
 **Changelog (v2.5 → v2.6):** Added a feedback form (§3.11), saved to the database. Suspended and banned users can use it from the Banned page, which is the one exception to the full lockout (AUTH-9, §3.9.2) besides the appeal form.
+
+**Changelog (v2.6 → v2.7):** The feed leaves out sessions the user hosts or has joined (§3.3). They're listed in My Sessions (§3.4).
 
 ---
 
@@ -220,6 +222,7 @@ There is no "approval setting" field in v2.0 — request-to-join/host-approval h
 - Displays only `Upcoming` sessions, paginated, sorted soonest-first. **`Full` sessions are excluded from the feed** — there is no waitlist feature in v1 (§1.5), so a session with no remaining spots offers nothing useful to a browsing user and is simply left out of feed queries. The exception is a session a user already has open in their feed before it fills up: that card may continue to show, updated live to a `Full` badge with its join action disabled (consistent with the existing Realtime spot-count behavior), rather than being forcibly yanked out mid-session — but any fresh or refreshed feed query never returns `Full` sessions.
 - **Hard scope to enrolled courses — not a default, a restriction.** A user can only ever see sessions for courses they are personally enrolled in (a row exists in their `user_courses`). This is not a removable "default filter" the user can broaden to browse all courses — it is enforced at the query/RLS layer specifically to prevent feed flooding with sessions the user has no stake in. A user who is not enrolled in a given course cannot retrieve that course's sessions through the feed, a direct API query, or a shared link to a session they lack enrollment for.
 - `Completed` and `Cancelled` sessions are also excluded from the feed. `Completed` sessions and a `Cancelled` session from a solo-host cancellation (§3.5.5) are retained rows, reachable directly (e.g. from "My Sessions," §3.4) even though they're off the feed. A session that instead dissolved because its members left one by one (§3.5.4) is not retained at all — it's deleted outright and isn't reachable by anyone, including via a direct link.
+- Sessions the user hosts or has already joined are left out of the feed too, since there's nothing left to join. They're in "My Sessions" (§3.4).
 
 **Filters:**
 
