@@ -50,13 +50,13 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 ## Current State (as of 2027-01-01) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 34 h of must-ship
-work is left against ~53 h available, so the scope split is load-bearing —
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 30 h of must-ship
+work is left against ~49 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
 **Progress:** Phases 1–6 are done, bar sign-in codes (Q3). So is the Phase 8 work
 that ships: feedback (G3a, G3b), `/suspended` (J3) and the AUTH-9 guard (K1, Jan 1).
-Next is the mobile pass (K2). Domain, Resend and sign-in codes (Q1–Q4) come on
+The mobile, tablet and desktop checks (K2, K3) are done too. Next is the domain (Q1). Domain, Resend and sign-in codes (Q1–Q4) come on
 Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
 blockers: Supabase's built-in email only reaches members of the Supabase project.
 The phase → task table is in `docs/MVP_PLAN.md` §3.

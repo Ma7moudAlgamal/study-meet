@@ -53,15 +53,19 @@ export function CourseFilter({ courses, selected }: CourseFilterProps) {
       >
         <SelectTrigger
           aria-label="Filter by course"
-          className="w-full bg-background shadow-none sm:w-66"
+          className="w-full bg-background shadow-none sm:w-66 pointer-coarse:data-[size=default]:h-11"
         >
           <span className="font-medium">Course</span>
           <SelectValue className="text-muted-foreground" />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} align="start">
-          <SelectItem value={ALL}>All my courses</SelectItem>
+          <SelectItem value={ALL} className="pointer-coarse:py-3">All my courses</SelectItem>
           {courses.map((course) => (
-            <SelectItem key={course.id} value={course.course_code}>
+            <SelectItem
+              key={course.id}
+              value={course.course_code}
+              className="pointer-coarse:py-3"
+            >
               {/* SelectItem is nowrap; long titles must wrap on phones. */}
               <span className="whitespace-normal">
                 <strong>{course.course_code}</strong> - {course.course_title}

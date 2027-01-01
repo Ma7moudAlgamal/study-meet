@@ -108,8 +108,11 @@ export function ConfirmActionButton({
           </p>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{dismissLabel}</AlertDialogCancel>
+          <AlertDialogCancel size="lg" disabled={isPending}>
+            {dismissLabel}
+          </AlertDialogCancel>
           <AlertDialogAction
+            size="lg"
             variant="destructive"
             disabled={isPending}
             onClick={handleConfirm}

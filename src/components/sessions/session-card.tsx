@@ -25,6 +25,8 @@ type SessionCardProps = {
 export function SessionCard({ session, membership }: SessionCardProps) {
   const status = getSessionBadge(session);
   const { date, time } = formatSessionTime(session.starts_at, session.ends_at);
+  // A note can be nothing but spaces, which would show as an empty box.
+  const note = session.note?.trim();
   const canJoin = status === "Upcoming" && !membership;
 
   return (
@@ -66,12 +68,12 @@ export function SessionCard({ session, membership }: SessionCardProps) {
         />
       )}
 
-      {session.note && (
+      {note && (
         <p className="mt-4 rounded-md bg-slate-50 px-2.5 py-2">
           {/* The clamp is on an inner element: on the box itself, the cut-off
               third line would show through the bottom padding. */}
           <span className="line-clamp-2 text-xs/4 text-muted-foreground italic wrap-anywhere">
-            {session.note}
+            {note}
           </span>
         </p>
       )}

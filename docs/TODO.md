@@ -17,8 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Jan 1):** A–J and K1 done. Phases 4, 5 and 6 are closed, and so is the
-Phase 8 work that ships. Next is K2. Section dates up to Jan 2 are
+**Progress (Jan 1):** A–K done. Phases 4, 5 and 6 are closed, and so is the
+Phase 8 work that ships. Next is Q1. Section dates up to Jan 2 are
 the original plan and work is about a day behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
@@ -299,10 +299,14 @@ statuses or admin screen.
       > - **To lift one early,** clear `is_suspended` and `suspended_until` on
       >   `users` and set the `suspensions` row to `'overturned'`. A permanent ban
       >   left `active` would stop any later suspension from ending.
-- [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
+- [x] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
       Shell, feed, card, detail page.
-- [ ] **K3 — Tablet 768 + desktop 1280 check (2 h) [AI]** · Phase 10
+      > Also fixed onboarding, which a long email made wider than the screen. The
+      > sign-in page still has almost no styling: do that with **Q3**.
+- [x] **K3 — Tablet 768 + desktop 1280 check (2 h) [AI]** · Phase 10
       Fix any overflow or horizontal scroll.
+      > Nothing overflowed. Use `pointer-coarse:` for tap sizes, not `sm:`: tablets
+      > are wide but still used with a finger.
 
 ---
 
@@ -341,6 +345,7 @@ Added Dec 30. Two reasons it can't wait until after launch:
       at 30 an hour with custom SMTP, and one post in a course chat could pass
       that. Resend's free tier allows 100 emails a day, 3,000 a month.
 - [ ] **Q3 — Sign in with a 6-digit code (3 h) [ME]** · Phase 3
+      Style the page too: right now it's bare, and it's the first thing testers see.
       Replaces the magic link (PRD §3.1, AUTH-1 and AUTH-10). `signInWithOtp`
       stays; the form gets a second step that takes the code and calls
       `verifyOtp({ email, token, type: "email" })`.

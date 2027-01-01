@@ -29,6 +29,8 @@ export function SessionDetails({
 }: SessionDetailsProps) {
   const { date, time } = formatSessionTime(session.starts_at, session.ends_at);
   const locationUrl = getLocationUrl(session.location);
+  // A note can be nothing but spaces, which would show as an empty section.
+  const note = session.note?.trim();
 
   return (
     <article className="rounded-xl border bg-card p-5 text-card-foreground shadow-xs sm:p-7">
@@ -63,7 +65,7 @@ export function SessionDetails({
               href={locationUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary underline underline-offset-4 hover:no-underline"
+              className="break-all text-primary underline underline-offset-4 hover:no-underline"
             >
               {session.location}
             </a>
@@ -73,13 +75,13 @@ export function SessionDetails({
         </Fact>
       </dl>
 
-      {(session.note || session.utm_booking_included) && (
+      {(note || session.utm_booking_included) && (
         <section className="mt-6 border-t pt-5">
           <h2 className="font-medium">About this session</h2>
-          {session.note && (
+          {note && (
             // pre-line keeps the line breaks the host typed.
             <p className="mt-2 text-sm whitespace-pre-line text-muted-foreground wrap-anywhere">
-              {session.note}
+              {note}
             </p>
           )}
           {session.utm_booking_included && (

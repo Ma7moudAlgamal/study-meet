@@ -125,7 +125,8 @@ export default async function SessionPage({
           // The feed leaves out sessions they're in, so go back to the page
           // that lists this one.
           href={relationship === "none" ? "/feed" : "/sessions/mine"}
-          className="inline-flex items-center gap-1.5 rounded-sm text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          // The padding is there for thumbs; the negative margin cancels it out.
+          className="-my-3 inline-flex items-center gap-1.5 rounded-sm py-3 text-[13px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <HugeiconsIcon icon={ArrowLeft02Icon} strokeWidth={2} aria-hidden className="size-4" />
           {relationship === "none" ? "Back to sessions" : "Back to My Sessions"}

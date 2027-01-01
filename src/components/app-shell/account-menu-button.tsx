@@ -28,7 +28,8 @@ export function AccountMenuButton({
       <Menu.Trigger
         aria-label="Account menu"
         disabled={isPending}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-800 transition-colors outline-none hover:bg-indigo-200 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
+        // The ::after makes the tap area 44px without a bigger circle.
+        className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-800 transition-colors outline-none hover:bg-indigo-200 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 after:absolute after:-inset-1.5"
       >
         {initials}
       </Menu.Trigger>
@@ -42,14 +43,14 @@ export function AccountMenuButton({
             <Menu.LinkItem
               render={<Link href="/feedback" />}
               closeOnClick
-              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 outline-hidden select-none data-highlighted:bg-muted"
+              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 pointer-coarse:py-3 outline-hidden select-none data-highlighted:bg-muted"
             >
               <HugeiconsIcon icon={Comment01Icon} strokeWidth={2} aria-hidden className="size-4" />
               Send feedback
             </Menu.LinkItem>
             <Menu.Item
               onClick={() => startTransition(() => signOut())}
-              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-destructive outline-hidden select-none data-highlighted:bg-destructive/10"
+              className="flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 pointer-coarse:py-3 text-destructive outline-hidden select-none data-highlighted:bg-destructive/10"
             >
               <HugeiconsIcon icon={Logout03Icon} strokeWidth={2} aria-hidden className="size-4" />
               Sign out

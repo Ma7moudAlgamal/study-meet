@@ -29,7 +29,8 @@ export default async function Onboarding() {
   }
   
   return (
-    <div className="p-8 max-w-2xl mx-auto">
+    // w-full: without it, a long email stretches the page past a phone screen.
+    <div className="w-full p-8 max-w-2xl mx-auto">
       {/* Onboarding sits outside the (app) shell, so it needs its own way out:
           someone who signed in with the wrong UTM account would otherwise be stuck. */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
