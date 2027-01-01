@@ -3272,6 +3272,217 @@ async function runFeedback(u: Record<string, UserHandle>) {
   }
 }
 
+/**
+ * Group 20 — Suspension Expiry
+ * TODO K1, migration 20270101050931_end_suspensions.
+ *
+ * Uses a throwaway account per case, not the shared ones: suspending someone
+ * removes them from every active session, including any you made by hand.
+ *
+ * Calls expire_suspensions() directly instead of waiting for pg_cron. Unlike a
+ * session, a suspension may be added with an end date already in the past, so
+ * nothing here has to wait.
+ */
+async function testSuspensionExpiry(u: Record<string, UserHandle>) {
+  section("20 · Suspension Expiry (expire_suspensions)");
+  const userIds: string[] = [];
+  try {
+    await runSuspensionExpiry(u, userIds);
+  } finally {
+    // Deleting an account deletes its suspensions, but only blanks out the user
+    // in the audit log, so remove those rows first.
+    const { error: auditErr } = await admin
+      .from("audit_log")
+      .delete()
+      .in("target_user_id", userIds);
+    const deletions = await Promise.all(
+      userIds.map((id) => admin.auth.admin.deleteUser(id)),
+    );
+    const cleanupErr = auditErr ?? deletions.find((d) => d.error)?.error;
+    assert(!cleanupErr, "Throwaway accounts are deleted", cleanupErr?.message);
+  }
+}
+
+async function runSuspensionExpiry(
+  u: Record<string, UserHandle>,
+  userIds: string[],
+) {
+  const createStudent = async (label: string): Promise<string> => {
+    const email = `suspension.${crypto.randomUUID().slice(0, 8)}@mail.utoronto.ca`;
+    const { data, error } = await admin.auth.admin.createUser({
+      email,
+      password: "testpassword123",
+      email_confirm: true,
+    });
+    if (error || !data.user) {
+      throw new Error(`Could not create account (${label}): ${error?.message}`);
+    }
+    userIds.push(data.user.id);
+    const { error: profileErr } = await admin.from("users").insert({
+      id: data.user.id,
+      email,
+      first_name: "Suspension",
+      last_name: label,
+      gender: "Prefer not to say",
+    });
+    if (profileErr) {
+      throw new Error(`Could not create profile (${label}): ${profileErr.message}`);
+    }
+    return data.user.id;
+  };
+
+  const suspend = async (userId: string, reason: string, endsAt: string | null) => {
+    const { error } = await admin
+      .from("suspensions")
+      .insert({ user_id: userId, reason, ends_at: endsAt });
+    if (error) throw new Error(`Could not suspend (${reason}): ${error.message}`);
+  };
+
+  const readUser = async (userId: string) => {
+    const { data } = await admin
+      .from("users")
+      .select("is_suspended, suspended_until")
+      .eq("id", userId)
+      .single();
+    return data;
+  };
+
+  const readStatus = async (userId: string, reason: string) => {
+    const { data } = await admin
+      .from("suspensions")
+      .select("status")
+      .eq("user_id", userId)
+      .eq("reason", reason)
+      .single();
+    return data?.status;
+  };
+
+  // ── The REVOKE: only pg_cron (postgres) and the service role may run it ──
+  const anonClient = createClient(LOCAL_URL, ANON_KEY, {
+    auth: { persistSession: false },
+  });
+  const [asStudent, asAnon] = await Promise.all([
+    u.bob.client.rpc("expire_suspensions"),
+    anonClient.rpc("expire_suspensions"),
+  ]);
+  // Check the message, not just the code: without the REVOKE, the call would
+  // still fail with the same code when the function tried to update a table.
+  const DENIED = "permission denied for function expire_suspensions";
+  assert(
+    asStudent.error?.message === DENIED,
+    "Student cannot call expire_suspensions()",
+    asStudent.error?.message ?? "call succeeded",
+  );
+  assert(
+    asAnon.error?.message === DENIED,
+    "Signed-out visitor cannot call expire_suspensions()",
+    asAnon.error?.message ?? "call succeeded",
+  );
+
+  // ── Setup ──
+  const [ended, future7Days, banned, bannedThenShort, flagOnly] =
+    await Promise.all(
+      ["Ended", "Future", "Banned", "BannedThenShort", "FlagOnly"].map(
+        createStudent,
+      ),
+    );
+  const aMinuteAgo = secondsFromNow(-60);
+
+  await suspend(ended, "ended", aMinuteAgo);
+  await suspend(future7Days, "future", future(24 * 7));
+  await suspend(banned, "ban", null);
+  // The short one comes second, so it overwrites the ban's empty end date.
+  await suspend(bannedThenShort, "ban", null);
+  await suspend(bannedThenShort, "short", aMinuteAgo);
+  // Flagged by hand, without a suspensions row.
+  const { error: flagErr } = await admin
+    .from("users")
+    .update({ is_suspended: true })
+    .eq("id", flagOnly);
+  assert(!flagErr, "Setup: account flagged by hand", flagErr?.message);
+
+  const before = await Promise.all(userIds.map(readUser));
+  assert(
+    before.every((user) => user?.is_suspended === true),
+    "Setup: all five accounts start out suspended",
+    JSON.stringify(before),
+  );
+  const futureBefore = await readUser(future7Days);
+
+  const { error: expireErr } = await admin.rpc("expire_suspensions");
+  assert(
+    !expireErr,
+    "Service role can call expire_suspensions()",
+    expireErr?.message,
+  );
+
+  // ── Ended ──
+  const endedAfter = await readUser(ended);
+  assert(
+    endedAfter?.is_suspended === false,
+    "Ended suspension → account unlocked",
+    JSON.stringify(endedAfter),
+  );
+  assert(
+    endedAfter?.suspended_until === null,
+    "Ended suspension → suspended_until cleared",
+    JSON.stringify(endedAfter),
+  );
+  const endedStatus = await readStatus(ended, "ended");
+  assert(
+    endedStatus === "expired",
+    "Ended suspension → row marked expired",
+    `got ${endedStatus}`,
+  );
+
+  // ── Not over yet ──
+  const futureAfter = await readUser(future7Days);
+  const futureStatus = await readStatus(future7Days, "future");
+  assert(
+    futureAfter?.is_suspended === true &&
+      futureAfter.suspended_until === futureBefore?.suspended_until &&
+      futureStatus === "active",
+    "Suspension that hasn't ended is untouched",
+    `${JSON.stringify(futureAfter)}, row ${futureStatus}`,
+  );
+
+  // ── Permanent ──
+  const bannedAfter = await readUser(banned);
+  const bannedStatus = await readStatus(banned, "ban");
+  assert(
+    bannedAfter?.is_suspended === true && bannedStatus === "active",
+    "Permanent ban is untouched",
+    `${JSON.stringify(bannedAfter)}, row ${bannedStatus}`,
+  );
+
+  // ── Permanent, then a short one that ended ──
+  // Run again first: the short row is already expired by now, and cron will
+  // keep running for as long as the ban lasts.
+  const { error: repeatErr } = await admin.rpc("expire_suspensions");
+  assert(!repeatErr, "Setup: second run", repeatErr?.message);
+  const stillBanned = await readUser(bannedThenShort);
+  assert(
+    stillBanned?.is_suspended === true,
+    "Permanent ban survives a later suspension that ended",
+    JSON.stringify(stillBanned),
+  );
+  const banStatus = await readStatus(bannedThenShort, "ban");
+  const shortStatus = await readStatus(bannedThenShort, "short");
+  assert(
+    banStatus === "active" && shortStatus === "expired",
+    "Only the ended one of the two rows is marked expired",
+    `ban ${banStatus}, short ${shortStatus}`,
+  );
+
+  // ── Flagged without a suspensions row ──
+  const flagOnlyAfter = await readUser(flagOnly);
+  assert(
+    flagOnlyAfter?.is_suspended === true,
+    "Account flagged by hand, with no end date, stays locked",
+    JSON.stringify(flagOnlyAfter),
+  );
+}
+
 // ─── Entry point ─────────────────────────────────────────────────────────────
 
 async function main() {
@@ -3351,6 +3562,7 @@ async function main() {
     await testBookingDetails(u);
     await testSessionExists(u);
     await testFeedback(u);
+    await testSuspensionExpiry(u);
   } finally {
     const { error: settingsRestoreError } = await admin
       .from("app_settings")

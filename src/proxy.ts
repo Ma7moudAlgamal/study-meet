@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import type { Database } from "@/database.types";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -12,7 +13,7 @@ export async function proxy(request: NextRequest) {
     return redirectResponse;
   }
 
-  const supabase = createServerClient(
+  const supabase = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -51,7 +52,36 @@ export async function proxy(request: NextRequest) {
   const isProtectedPage =
     pathname === "/onboarding" ||
     pathname === "/feed" ||
-    pathname.startsWith("/feed/");
+    pathname.startsWith("/feed/") ||
+    pathname === "/feedback" ||
+    pathname.startsWith("/sessions/");
+
+  if (user) {
+    const { data: profile, error: profileError } = await supabase
+      .from("users")
+      .select("is_suspended")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error("Failed to fetch profile data", profileError);
+    }
+
+    if (profile?.is_suspended && pathname !== "/suspended") {
+      if (pathname.startsWith("/api/")) {
+        const forbidden = NextResponse.json(
+          { error: "Your account is suspended." },
+          { status: 403 },
+        );
+        response.cookies.getAll().forEach((cookie) => {
+          forbidden.cookies.set(cookie);
+        });
+        return forbidden;
+      }
+
+      return redirectWithCookies(new URL("/suspended", request.url));
+    }
+  }
 
   if (isProtectedPage && !user) {
     const signInUrl = new URL("/sign-in", request.url);

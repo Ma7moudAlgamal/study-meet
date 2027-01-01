@@ -17,7 +17,8 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 31):** A–J done. Phases 4, 5 and 6 are closed. Next is K1. Section dates up to Jan 2 are
+**Progress (Jan 1):** A–J and K1 done. Phases 4, 5 and 6 are closed, and so is the
+Phase 8 work that ships. Next is K2. Section dates up to Jan 2 are
 the original plan and work is about a day behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
@@ -263,11 +264,14 @@ statuses or admin screen.
       > To suspend someone, add a row in Studio. Don't edit `users` directly: the
       > row is what sets the flag, removes them from their sessions and holds the
       > reason. The student reads that reason, so don't say who reported them.
-      > Leave `ends_at` null for a permanent ban.
+      > Change the 14 to the number of days; it ends at 9 am Toronto time on the
+      > last one. Use `NULL` for `ends_at` for a permanent ban.
       >
       > ```sql
       > INSERT INTO suspensions (user_id, reason, ends_at)
-      > SELECT id, 'Why, in words they can read', now() + interval '14 days'
+      > SELECT id, 'Why, in words they can read',
+      >   (((now() AT TIME ZONE 'America/Toronto')::date + 14) + time '09:00')
+      >     AT TIME ZONE 'America/Toronto'
       > FROM users WHERE email = 'someone@mail.utoronto.ca';
       > ```
 
@@ -275,21 +279,26 @@ statuses or admin screen.
 
 ## K. AUTH-9 + mobile pass — Jan 1 (6 h)
 
-- [ ] **K1 — AUTH-9 middleware guard (2 h) [ME]** · Phase 8
+- [x] **K1 — AUTH-9 middleware guard (2 h) [ME]** · Phase 8
       In `src/proxy.ts`: check `is_suspended` / `suspended_until` and redirect
       every protected route to `/suspended`. Also add `/sessions/**` and
       `/feedback` to the protected matcher — they are currently guarded per-page
       in five files, which will drift. This is the only safety lever shipping at launch, because the
       reporting and suspension UI are POST-MVP; suspending a bad actor is done by
       SQL and this guard is what makes it bite.
-      > Two things found while building J3:
-      > - **Suspensions never end by themselves.** Nothing clears `is_suspended`
-      >   once `suspended_until` passes, so the student still sees no sessions and
-      >   can't create one. Needs a migration, e.g. a pg_cron job like
-      >   `expire_sessions()`, and a DB test.
-      > - **Redirect on `is_suspended` alone**, the rule `/suspended` and the RLS
+      > - Suspended students are sent to `/suspended` from every route, not only
+      >   the protected ones. `/api/*` gets a 403 instead.
+      > - **Redirects on `is_suspended` alone**, the rule `/suspended` and the RLS
       >   policies use. If the guard and that page disagree, they redirect to
       >   each other in a loop.
+      > - If the `is_suspended` lookup fails, the request goes through. Blocking
+      >   would lock out every student, and the database still enforces the rules.
+      > - **Suspensions now end by themselves.** `expire_suspensions()` runs every
+      >   15 minutes (migration `20270101050931`, DB test group 20). On the local
+      >   database only until L3.
+      > - **To lift one early,** clear `is_suspended` and `suspended_until` on
+      >   `users` and set the `suspensions` row to `'overturned'`. A permanent ban
+      >   left `active` would stop any later suspension from ending.
 - [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
       Shell, feed, card, detail page.
 - [ ] **K3 — Tablet 768 + desktop 1280 check (2 h) [AI]** · Phase 10
@@ -399,7 +408,7 @@ Added Dec 30. Two reasons it can't wait until after launch:
 ## M. RLS verification through the real UI — Jan 6 (6 h)
 
 - [ ] **M1 — `npm run test:db` against cloud (1 h) [ME]** · Phase 10
-      All 19 groups green. The script currently refuses any non-local Supabase
+      All 20 groups green. The script currently refuses any non-local Supabase
       URL, so running it against cloud needs a deliberate change first.
 - [ ] **M2 — Gender/course visibility matrix in the UI (3 h) [ME]** · Phase 10
       Not the raw DB test — log in as each account and confirm the feed itself

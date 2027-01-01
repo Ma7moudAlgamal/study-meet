@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Account suspended" };
 
-// The only page a suspended student can use once the proxy guard (K1) exists.
+// The only page a suspended student can use.
 // It sits outside the (app) shell because every link in that header would only
 // lead back here.
 export default async function SuspendedPage() {

@@ -31,8 +31,8 @@
 
 ## 0.1 MVP Scope Split (as of 2026-12-20)
 
-> **Progress, 2026-12-31:** Phases 1–6 are done, bar the sign-in codes (Q3) and
-> the AUTH-9 guard (K1). Live status and the phase → task table are in
+> **Progress, 2027-01-01:** Phases 1–6 are done, bar the sign-in codes (Q3). The
+> AUTH-9 guard (K1) is done too. Live status and the phase → task table are in
 > [MVP_PLAN.md §3](MVP_PLAN.md).
 
 Every remaining item is sorted into one of three buckets. Budget:
@@ -97,7 +97,7 @@ and 6 in the POST-MVP list, and are marked at their task sites in
 |---|---|
 | 1 — UI/Design System | **Done** |
 | 2 — DB schema, triggers, RLS, RPCs | **Done** (session-expiry gap closed by B1/B2, Dec 25) |
-| 3 — Auth & onboarding | **Done** (AUTH-9 suspension guard and sign-in codes outstanding → MUST-SHIP) |
+| 3 — Auth & onboarding | **Done** (sign-in codes outstanding → MUST-SHIP) |
 | 4 — Session creation | **Done** (Dec 26) |
 | 5 — Feed & discovery | **Done** (Dec 29), reduced (course filter only, no realtime, 50-row cap) |
 | 6 — Joining & lifecycle | **IN PROGRESS — MUST SHIP**, joining done Dec 30, reduced (no host edit, no remove-member) |
@@ -196,9 +196,7 @@ This is the highest-risk, least-fun phase, and it's worth front-loading it exact
 ## Phase 3: Access, Authentication & Onboarding
 **Estimated time: 8–12 hrs (~1 week)**
 
-> **MVP status: DONE**, except AUTH-9 (suspended users blocked at the middleware
-> layer), MUST-SHIP item K1 on Jan 1, and sign-in codes replacing the magic
-> link, MUST-SHIP item Q3 on Jan 3–4. See §0.1.
+> **MVP status: DONE**, except sign-in codes replacing the magic link, MUST-SHIP item Q3 on Jan 3–4. See §0.1.
 
 ### 1. Overview & Goal
 Get a real user from "types their UTM email" to "lands on the feed, fully onboarded." This is usually faster than it sounds because Supabase Auth does the heavy lifting — most of the time here is wiring and testing the redirect/guard logic.
@@ -363,7 +361,7 @@ A scoped, Realtime chat with a post-session grace period. Smaller than it looks 
 **Estimated time: 25–35 hrs (~2–2.5 weeks)**
 
 > **MVP status: SPLIT.** The `/suspended` page and the AUTH-9 suspension guard
-> in `proxy.ts` MUST SHIP. Reporting UI, warnings, the suspension workflow and
+> in `proxy.ts` are done (Jan 1). Reporting UI, warnings, the suspension workflow and
 > appeals are POST-MVP (item 3). Gender enforcement itself is already live at the
 > DB layer and is verified through the UI on Jan 6. Ignore the restricted-user
 > and join-poll text below. See §0.1.

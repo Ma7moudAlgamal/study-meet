@@ -47,15 +47,16 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2026-12-31) — shipping to a fixed date
+## Current State (as of 2027-01-01) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 36 h of must-ship
-work is left against ~55 h available, so the scope split is load-bearing —
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 34 h of must-ship
+work is left against ~53 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
-**Progress:** Phase 6 closed Dec 31; the feedback page (G3a, G3b) and the
-suspended page (J3) are done too. Next is the AUTH-9 guard (K1). Domain, Resend and sign-in codes (Q1–Q4) come on
+**Progress:** Phases 1–6 are done, bar sign-in codes (Q3). So is the Phase 8 work
+that ships: feedback (G3a, G3b), `/suspended` (J3) and the AUTH-9 guard (K1, Jan 1).
+Next is the mobile pass (K2). Domain, Resend and sign-in codes (Q1–Q4) come on
 Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
 blockers: Supabase's built-in email only reaches members of the Supabase project.
 The phase → task table is in `docs/MVP_PLAN.md` §3.
@@ -69,12 +70,12 @@ is a summary of them, not a second source of truth.
 |---|---|
 | 1 — UI/Design system | Done |
 | 2 — DB schema, triggers, RLS, RPCs | Done |
-| 3 — Auth, onboarding, middleware | Done, bar AUTH-9 (below) and sign-in codes (Q3) |
+| 3 — Auth, onboarding, middleware | Done, bar sign-in codes (Q3) |
 | 4 — Session creation | Done (Dec 26) |
 | 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
 | 6 — Joining & lifecycle | Done (Dec 31), reduced — join/leave/solo-cancel/My Sessions; refetch on focus instead of realtime; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 11–30) |
-| 8 — Trust & safety | **Split** — feedback page and `/suspended` done (Dec 31); AUTH-9 guard ships; reporting/warnings/appeals POST-MVP |
+| 8 — Trust & safety | **Split** — feedback page, `/suspended` and the AUTH-9 guard done (Jan 1); reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
 | 10 — QA | Reduced to the Jan 6 RLS matrix + Jan 8–9 QA; full PRD checklist LATER |
 | 11 — Launch | Jan 10 |
@@ -114,10 +115,14 @@ Every business rule (capacity, eligibility, gender visibility, overlap, caps, ca
 All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFINER RPC. A direct `INSERT INTO session_members` from the client is intentionally blocked by RLS (no INSERT policy on that table). The RPC takes a row lock and runs all eligibility/capacity checks atomically.
 
 ### Auth guard (middleware)
-`src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` and `/feedback` routes are still guarded per-page rather than in middleware, in five files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
+`src/proxy.ts` handles route protection. Signed-out visitors are sent to `/sign-in` from `/onboarding`, `/feed`, `/feed/**`, `/feedback` and `/sessions/**` (`isProtectedPage`; add new signed-in routes there). `config.matcher` already runs on every page. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. Pages keep their own `getUser()` check too: they need `user.id`, and the proxy shouldn't be the only gate.
 
 ### Suspended users
-`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. `/suspended` shows the reason and end date, and goes by `is_suspended` alone. Suspend by inserting into `suspensions`, never by editing `users`: a trigger sets the flag and removes them from their sessions. Nothing clears the flag when `suspended_until` passes yet (TODO **K1**). Not yet built: AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). It MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever at launch.
+`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. `/suspended` shows the reason and end date, and goes by `is_suspended` alone. Suspend by inserting into `suspensions`, never by editing `users`: a trigger sets the flag and removes them from their sessions. The SQL is under J3 in `docs/TODO.md`.
+
+`src/proxy.ts` (AUTH-9) sends a suspended user to `/suspended` from every other route, and answers `/api/*` with a 403. It also goes by `is_suspended` alone: if it and `/suspended` used different rules, they would redirect to each other in a loop. If the lookup fails it lets the request through, because the database still enforces the rules that matter.
+
+`expire_suspensions()` runs every 15 minutes via pg_cron and lifts suspensions whose end date has passed, unless the user has another active one. To lift one early by hand, clear both columns on `users` **and** set the `suspensions` row to `'overturned'`. With the reporting UI deferred, suspend-by-SQL plus the guard is the only safety lever at launch.
 
 ---
 
@@ -136,9 +141,9 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `app_settings.n_session_total_stops_cap` — note the typo ("stops" not "spots") in the migration. This is what the page.tsx reads as `n_session_total_stops_cap`. Don't "fix" the name without a migration.
 
 ### Migrations
-All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`), and `join_session()` checking membership before "full" (`20261229144318`), and the `feedback` table (`20261231034205`), and `handle_session_member_departure()` locking the session before reading it (`20261231140223`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
+All migrations live in `supabase/migrations/`. The init schema is `20261017180515_init_schema.sql`. Subsequent migrations added: session title (required, non-blank), session length cap, booking window, the total spots cap with configurable limits, host gender eligibility + `users` column lockdown (`20261219120000`), session expiry via pg_cron (`20261222043433`), the host's full name via `get_session_host_name()` (`20261228055200`), members-only booking name/room via `get_session_booking()` (`20261228200504`), and `session_exists()` for telling a hidden session from a missing one (`20261229100052`), and `join_session()` checking membership before "full" (`20261229144318`), and the `feedback` table (`20261231034205`), and `handle_session_member_departure()` locking the session before reading it (`20261231140223`), and suspensions ending by themselves via pg_cron (`20270101050931`). The booking one replaced the table-wide SELECT on `study_sessions` with a column list: `select('*')` fails for students, and a new column needs its own `GRANT SELECT`. `SECURITY DEFINER` helpers with no access check of their own go in the `private` schema, which the API doesn't expose.
 
-DB integration tests live in `scripts/db_tests.ts` — 19 groups, ~3,390 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
+DB integration tests live in `scripts/db_tests.ts` — 20 groups, ~3,600 lines, run with `npm run test:db`. Test accounts: `alice.admin`, `bob.male`, `carol.female`, `dana.female2`, `sam.prefernot` (all `@mail.utoronto.ca`), seeded by `npm run seed:users`. Any new DB rule needs a new group here.
 
 ---
 

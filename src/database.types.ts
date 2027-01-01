@@ -387,6 +387,9 @@ isOneToOne: false
 "expire_sessions":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"expire_suspensions":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "get_session_booking":
 { Args: { "p_session_id": string }; Returns: {
               "booking_name": string,"booking_room": string
