@@ -17,8 +17,7 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Dec 31):** A–I, J1 and J2 done. Phases 4, 5 and 6 are closed. Next is the
-suspended page (J3), then K1. Section dates up to Jan 2 are
+**Progress (Dec 31):** A–J done. Phases 4, 5 and 6 are closed. Next is K1. Section dates up to Jan 2 are
 the original plan and work is about a day behind them; from Jan 3 on they
 match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
@@ -255,12 +254,22 @@ statuses or admin screen.
       exclude them from the feed query and drop the badge from the feed. Do not
       hide them before this page ships.
       > **CUT → POST-MVP (cut #3):** the upcoming / past split. Flat list only.
-- [ ] **J3 — Suspended page (2 h) [AI]** · Phase 8
+- [x] **J3 — Suspended page (2 h) [AI]** · Phase 8
       `/suspended` — shows the reason, the end date (or that it is permanent),
       and what the user can do next.
       Include `<FeedbackForm />` from `src/app/(app)/feedback/feedback-form.tsx`.
       K1 blocks suspended students from `/feedback`, and appeals are POST-MVP, so
       this is their only way to reach you in the app.
+      > To suspend someone, add a row in Studio. Don't edit `users` directly: the
+      > row is what sets the flag, removes them from their sessions and holds the
+      > reason. The student reads that reason, so don't say who reported them.
+      > Leave `ends_at` null for a permanent ban.
+      >
+      > ```sql
+      > INSERT INTO suspensions (user_id, reason, ends_at)
+      > SELECT id, 'Why, in words they can read', now() + interval '14 days'
+      > FROM users WHERE email = 'someone@mail.utoronto.ca';
+      > ```
 
 ---
 
@@ -273,6 +282,14 @@ statuses or admin screen.
       in five files, which will drift. This is the only safety lever shipping at launch, because the
       reporting and suspension UI are POST-MVP; suspending a bad actor is done by
       SQL and this guard is what makes it bite.
+      > Two things found while building J3:
+      > - **Suspensions never end by themselves.** Nothing clears `is_suspended`
+      >   once `suspended_until` passes, so the student still sees no sessions and
+      >   can't create one. Needs a migration, e.g. a pg_cron job like
+      >   `expire_sessions()`, and a DB test.
+      > - **Redirect on `is_suspended` alone**, the rule `/suspended` and the RLS
+      >   policies use. If the guard and that page disagree, they redirect to
+      >   each other in a loop.
 - [ ] **K2 — Mobile pass at 375px (2 h) [AI]** · Phase 10
       Shell, feed, card, detail page.
 - [ ] **K3 — Tablet 768 + desktop 1280 check (2 h) [AI]** · Phase 10

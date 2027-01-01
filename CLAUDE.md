@@ -50,12 +50,12 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 ## Current State (as of 2026-12-31) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 38 h of must-ship
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 36 h of must-ship
 work is left against ~55 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
-**Progress:** Phase 6 closed Dec 31; the feedback page (G3a, G3b) is done too.
-Next is the suspended page (J3), then the AUTH-9 guard (K1). Domain, Resend and sign-in codes (Q1–Q4) come on
+**Progress:** Phase 6 closed Dec 31; the feedback page (G3a, G3b) and the
+suspended page (J3) are done too. Next is the AUTH-9 guard (K1). Domain, Resend and sign-in codes (Q1–Q4) come on
 Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
 blockers: Supabase's built-in email only reaches members of the Supabase project.
 The phase → task table is in `docs/MVP_PLAN.md` §3.
@@ -74,7 +74,7 @@ is a summary of them, not a second source of truth.
 | 5 — Feed & discovery | Done (Dec 29), reduced — course filter only, no realtime, 50-row cap |
 | 6 — Joining & lifecycle | Done (Dec 31), reduced — join/leave/solo-cancel/My Sessions; refetch on focus instead of realtime; no host edit, no remove-member |
 | 7 — In-session chat | POST-MVP (Jan 11–30) |
-| 8 — Trust & safety | **Split** — feedback page done (Dec 30); `/suspended` + AUTH-9 guard ship; reporting/warnings/appeals POST-MVP |
+| 8 — Trust & safety | **Split** — feedback page and `/suspended` done (Dec 31); AUTH-9 guard ships; reporting/warnings/appeals POST-MVP |
 | 9 — Admin console | POST-MVP; `/admin/users` + `admin_set_user_gender` LATER |
 | 10 — QA | Reduced to the Jan 6 RLS matrix + Jan 8–9 QA; full PRD checklist LATER |
 | 11 — Launch | Jan 10 |
@@ -117,7 +117,7 @@ All session joins go through the `join_session(p_session_id UUID)` SECURITY DEFI
 `src/proxy.ts` handles route protection. Protected routes: `/onboarding`, `/feed`, `/feed/**`. After login the user lands on `/onboarding`; after completing onboarding they land on `/feed`. The `/sessions/**` and `/feedback` routes are still guarded per-page rather than in middleware, in five files that will drift — folding them into the matcher is TODO item **K1** (Jan 1).
 
 ### Suspended users
-`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. Not yet built: the `/suspended` page (TODO **J3**) and AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). Both MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever at launch.
+`is_suspended = true` on the `users` table is the lockout flag. The DB-level `sessions_select_policy` already hides sessions from suspended users, and `join_session()` rejects them. `/suspended` shows the reason and end date, and goes by `is_suspended` alone. Suspend by inserting into `suspensions`, never by editing `users`: a trigger sets the flag and removes them from their sessions. Nothing clears the flag when `suspended_until` passes yet (TODO **K1**). Not yet built: AUTH-9 — every protected route blocked at the middleware layer (TODO **K1**, Jan 1). It MUST SHIP, because with the reporting UI deferred, suspend-by-SQL plus that guard is the only safety lever at launch.
 
 ---
 

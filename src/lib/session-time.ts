@@ -25,3 +25,8 @@ export function formatSessionTime(
     time: `${time(startsAt)} – ${endDay}${time(endsAt)}`,
   };
 }
+
+/** A single moment in Toronto time: "January 8, 2027 at 2:00 PM". */
+export function formatDateTime(iso: string): string {
+  return formatInTimeZone(iso, TIME_ZONE, "MMMM d, yyyy 'at' h:mm a");
+}

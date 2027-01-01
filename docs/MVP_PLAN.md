@@ -90,10 +90,10 @@ launch.
 | 4 — Session creation | B3, B4, C1–C3 | 8 h | Dec 22–23 | ✅ Done Dec 26 |
 | 5 — Feed & discovery | D1–D3, E1–E3, F1–F4, G1, G2 | 21.5 h | Dec 24–27 | ✅ Done Dec 29 |
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | ✅ Done Dec 31 |
-| 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | G3a, G3b done Dec 30 |
+| 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | G3a, G3b, J3 done Dec 31 |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 9 | Not started |
 | 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Not started |
-| | **Total** | **96.5 h** (was 90.5) | | **58.5 h done, 38 h left** |
+| | **Total** | **96.5 h** (was 90.5) | | **60.5 h done, 36 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
 inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
@@ -101,15 +101,15 @@ inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 ### Where we are — Dec 31
 
 Phase 6 closed on Dec 31, its planned day: the core loop (sign up, find, join,
-leave) works end to end. The feedback page (G3a, G3b) is done too. J3 is next, the
-only task left from the Dec 31 plan.
+leave) works end to end. In Phase 8, the feedback page (G3a, G3b) and the
+suspended page (J3) are done. K1 is next.
 
 **Decided Dec 30:** ship on Jan 10 instead of Jan 8, and sign in with an emailed
 6-digit code instead of a magic link. The two days pay for Q1–Q4 (6 h): the
 domain, the email provider, the codes, and testing on real inboxes.
 
-**38 h of work is left and about 55 h is available** (10 days × 5.5 h,
-Jan 1 – Jan 10), so there is about 17 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
+**36 h of work is left and about 55 h is available** (10 days × 5.5 h,
+Jan 1 – Jan 10), so there is about 19 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
 working days. The day headings up to Jan 2 are the **original** dates; from Jan 3
 on they are moved to the new ship date. If work slips further, use the cut list
 in §1.
@@ -223,7 +223,7 @@ buffer time.
 |---|---|---|---|
 | ✅ J1 — Verify cancellation protection by direct API call | 6 | 1 h | **ME** |
 | ✅ J2 — My Sessions **(cut #3: flat list, no upcoming/past split)**; then hide hosted + joined sessions from the feed | 6 | 2 h | AI |
-| J3 — `/suspended` page | 8 | 2 h | AI |
+| ✅ J3 — `/suspended` page | 8 | 2 h | AI |
 
 **Milestone:** the full core loop — sign up → find → join → leave — is complete.
 
