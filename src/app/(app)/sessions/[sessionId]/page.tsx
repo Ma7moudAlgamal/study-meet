@@ -8,6 +8,8 @@ import type { SessionBooking, SessionRelationship } from "@/types";
 import { JoinPanel } from "./join-panel";
 import { SessionDetails } from "./session-details";
 import AccessDenied from "./access-denied";
+import { CancelButton } from "./cancel-button";
+import { LeaveButton } from "./leave-button";
 
 export default async function SessionPage({
   params,
@@ -108,6 +110,12 @@ export default async function SessionPage({
   // The host takes one of the spots, so this counts them too.
   const joinedCount = session.spots_total - session.spots_remaining;
 
+  // Once a session has ended, nobody can leave it: that would erase it from their
+  // history.
+  const isActive = status !== "Cancelled" && status !== "Completed";
+  const canCancel = isActive && isHost && joinedCount <= 1;
+  const canLeave = isActive && relationship !== "none" && !canCancel;
+
   return (
     <div className="flex-1 bg-slate-50">
       <div className="mx-auto w-full max-w-7xl px-4 py-5 sm:px-5 sm:py-6">
@@ -127,7 +135,7 @@ export default async function SessionPage({
             booking={booking}
           />
 
-          {/* What this viewer can do. Leave (I1) and cancel (I3) go here too. */}
+          {/* What this viewer can do. */}
           <aside
             aria-label="Your spot"
             className="rounded-xl border bg-card p-5 text-card-foreground shadow-xs"
@@ -139,6 +147,14 @@ export default async function SessionPage({
               joinedCount={joinedCount}
               spotsTotal={session.spots_total}
             />
+            {canCancel && <CancelButton sessionId={session.id} />}
+            {canLeave && (
+              <LeaveButton
+                sessionId={session.id}
+                isHost={isHost}
+                isOngoing={status === "Ongoing"}
+              />
+            )}
           </aside>
         </div>
       </div>

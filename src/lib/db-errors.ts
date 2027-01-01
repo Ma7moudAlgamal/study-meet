@@ -1,7 +1,7 @@
 /**
- * Translates database errors from creating a study session, joining one or
- * sending feedback into a sentence a student can act on. Create errors also name
- * the form field they belong to.
+ * Translates database errors from creating, joining or cancelling a study
+ * session, or sending feedback, into a sentence a student can act on. Create
+ * errors also name the form field they belong to.
  *
  * Why match on message text: the database doesn't give each rule its own error
  * code. Most RAISE EXCEPTIONs arrive as P0001, and the newer ones as 23514
@@ -286,6 +286,19 @@ export function mapJoinSessionError(error: DbError): string {
   }
 
   return rule.message;
+}
+
+/**
+ * Maps an error from cancelling a session to a sentence. Anything unrecognized
+ * gets the fallback message, so log the raw error where you call this.
+ */
+export function mapCancelSessionError(error: DbError): string {
+  // enforce_cancellation_protection()
+  if (error.message.startsWith("Cannot cancel directly")) {
+    return "Someone has joined this session, so you can't cancel it anymore. You can leave instead, and they'll become the host.";
+  }
+
+  return "We couldn't cancel this session. Please try again.";
 }
 
 /**

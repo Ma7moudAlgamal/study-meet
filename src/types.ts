@@ -6,6 +6,9 @@ export type NewSession = TablesInsert<"study_sessions">;
 /** How the viewer relates to a session. A host is also a member; host wins. */
 export type SessionRelationship = "host" | "member" | "none";
 
+/** What the session page's actions return: join, leave and cancel. */
+export type SessionActionResult = { ok: true } | { ok: false; message: string };
+
 export type SessionStatus = Tables<"study_sessions">["status"];
 
 /**

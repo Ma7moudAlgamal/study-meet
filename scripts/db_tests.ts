@@ -1489,6 +1489,58 @@ async function testMemberDeparture(u: Record<string, UserHandle>) {
     const idx = createdSessionIds.indexOf(soloSession.id);
     if (idx >= 0) createdSessionIds.splice(idx, 1);
   }
+
+  // ── 7d: Host and the only other member leave at the same moment ──
+  // Without the row lock in handle_session_member_departure(), the member's
+  // trigger can still see the old host and skip deleting the empty session. The
+  // requests don't always overlap that closely, hence several rounds.
+  const LEAVE_ROUNDS = 15;
+  const raceIds: string[] = [];
+  let setupFailures = 0;
+  let leaveErrors = 0;
+  for (let i = 0; i < LEAVE_ROUNDS; i++) {
+    const { data: raceSession } = await makeSession(u.bob, {
+      spots_total: 3,
+      course_id: csc207,
+      starts_at: future(765 + i * 2),
+      ends_at: future(766 + i * 2),
+    });
+    if (!raceSession) {
+      setupFailures++;
+      continue;
+    }
+    const { error: joinError } = await u.carol.client.rpc("join_session", {
+      p_session_id: raceSession.id,
+    });
+    if (joinError) {
+      setupFailures++;
+      continue;
+    }
+    raceIds.push(raceSession.id);
+
+    const results = await Promise.all(
+      [u.bob, u.carol].map((user) =>
+        user.client
+          .from("session_members")
+          .delete()
+          .eq("session_id", raceSession.id)
+          .eq("user_id", user.userId),
+      ),
+    );
+    leaveErrors += results.filter((result) => result.error).length;
+  }
+  assert(setupFailures === 0, "Setup: every simultaneous-leave session is ready");
+  assert(leaveErrors === 0, "Host and member can leave at the same moment");
+
+  const { data: leftovers, error: leftoversError } = await admin
+    .from("study_sessions")
+    .select("id")
+    .in("id", raceIds);
+  assert(
+    !leftoversError && leftovers?.length === 0,
+    "No empty session is left behind when both leave at once",
+    `${leftovers?.length} of ${raceIds.length} left behind`,
+  );
 }
 
 /**
