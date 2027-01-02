@@ -92,26 +92,32 @@ launch.
 | 6 — Joining & lifecycle | H1, H2, I1–I3, J1, J2 | 15 h | Dec 29–31 | ✅ Done Dec 31 |
 | 8 — Trust & safety (reduced) | G3a, G3b, J3, K1 | 9 h | Dec 29 – Jan 1 | ✅ Done Jan 1 |
 | 10 — QA & responsive | K2, K3, M1–M3, N1, O1, O2 | 20 h | Jan 1 – Jan 9 | K2, K3 done Jan 1 |
-| 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Not started |
-| | **Total** | **96.5 h** (was 90.5) | | **66.5 h done, 30 h left** |
+| 11 — Launch | Q1, Q2, Q4, L1–L5, P1–P3 | 11 h | Jan 2 – Jan 10 | Q1, Q2 done Jan 2 |
+| | **Total** | **96.5 h** (was 90.5) | | **68.5 h done, 28 h left** |
 
 Phases 5 and 6 are one block of days each. Phase 8 is not: its tasks sit
 inside other days (G3a and G3b after H2, J3 on Dec 31, K1 on Jan 1).
 
-### Where we are — Jan 1
+### Where we are — Jan 2
 
 Phase 6 closed on Dec 31, its planned day: the core loop (sign up, find, join,
 leave) works end to end. In Phase 8, the feedback page (G3a, G3b) and the
 suspended page (J3) were done the same day, and the suspension guard (K1) on
-Jan 1, along with the mobile, tablet and desktop checks (K2, K3). Q1 is next.
+Jan 1, along with the mobile, tablet and desktop checks (K2, K3).
+
+Q1 and Q2 were done on the Jan 2 buffer day, a day early. The domain is
+`studymeet.ca`, its DNS is hosted by Vercel, and Resend sends sign-in email
+from it through the cloud Supabase project. SPF, DKIM and DMARC pass, but the
+first test email landed in Outlook's Junk, so Q3's template and Q4's inbox
+test matter more than planned. **Q3 is next.**
 
 **Decided Dec 30:** ship on Jan 10 instead of Jan 8, and sign in with an emailed
 6-digit code instead of a magic link. The two days pay for Q1–Q4 (6 h): the
 domain, the email provider, the codes, and testing on real inboxes.
 
-**30 h of work is left and about 49 h is available** (10 days × 5.5 h,
-Jan 1 – Jan 10, less the 6 h for K1–K3), so there is about 19 h of slack. That counts the Jan 2 buffer day and the Jan 7 catch-up day as
-working days. The day headings up to Jan 2 are the **original** dates; from Jan 3
+**28 h of work is left and about 44 h is available** (8 days × 5.5 h,
+Jan 3 – Jan 10), so there is about 16 h of slack. That counts the Jan 7 catch-up day as a
+working day. The day headings up to Jan 2 are the **original** dates; from Jan 3
 on they are moved to the new ship date. If work slips further, use the cut list
 in §1.
 
@@ -242,20 +248,20 @@ This is the one that absorbs the join/leave week overrunning.
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| Q1 — Choose the name and buy the domain. **Last day**; do it earlier if you can | 11 | 0.5 h | **ME** |
+| ✅ Q1 — Choose the name and buy the domain (`studymeet.ca`) | 11 | 0.5 h | **ME** |
+| ✅ Q2 — Resend, DNS records, custom SMTP in Supabase (pulled forward from Jan 3) | 11 | 1.5 h | **ME** |
 
-### Sun Jan 3 – Mon Jan 4 — Email and sign-in codes (5.5 h)
+### Sun Jan 3 – Mon Jan 4 — Sign-in codes (4 h)
 
 | Task | Phase | Est. | Who |
 |---|---|---|---|
-| Q2 — Resend, DNS records, custom SMTP in Supabase | 11 | 1.5 h | **ME** |
 | Q3 — Sign in with a 6-digit code instead of a magic link | 3 | 3 h | **ME** |
 | Q4 — Test on real UofT inboxes, including a brand-new account | 11 | 1 h | **ME** |
 
 **Why before the deploy:** Supabase's built-in email only reaches members of the
 Supabase project, so no tester could sign in without Q2. L2 also needs the
-domain. Do Q2 first, so the domain can finish verifying while you build Q3. The
-other 5.5 h of these two days is for work running late from the week before.
+domain. Q2 is already done (Jan 2), so these two days hold 4 h of work, and the
+rest is free for anything running late.
 
 ### Tue Jan 5 — Production deploy prep (5 h)
 

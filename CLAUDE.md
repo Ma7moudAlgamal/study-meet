@@ -20,7 +20,7 @@ This is a **learning project**. The user is building this app themselves in orde
 
 ## What This App Is
 
-StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` email sign-in: a magic link today, a 6-digit emailed code by launch (TODO **Q3**). "StudyMeet" may still be renamed (TODO **Q1**).
+StudyMeet is a web app for UTM (University of Toronto Mississauga) students to organize and join course-specific study sessions. Access is gated by `@mail.utoronto.ca` email sign-in: a magic link today, a 6-digit emailed code by launch (TODO **Q3**). The domain is `studymeet.ca` (TODO **Q1**, done).
 
 ### Which document wins
 
@@ -47,19 +47,27 @@ StudyMeet is a web app for UTM (University of Toronto Mississauga) students to o
 
 ---
 
-## Current State (as of 2027-01-01) — shipping to a fixed date
+## Current State (as of 2027-01-02) — shipping to a fixed date
 
 **MVP ships Sunday, January 10, 2027** (moved from Jan 8 on Dec 30). Feature freeze
-Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 30 h of must-ship
-work is left against ~49 h available, so the scope split is load-bearing —
+Jan 8. Real-student testing Jan 11–30 at 10–20 hrs/week. About 28 h of must-ship
+work is left against ~44 h available, so the scope split is load-bearing —
 **do not propose re-adding deferred scope without saying it costs the date.**
 
 **Progress:** Phases 1–6 are done, bar sign-in codes (Q3). So is the Phase 8 work
 that ships: feedback (G3a, G3b), `/suspended` (J3) and the AUTH-9 guard (K1, Jan 1).
-The mobile, tablet and desktop checks (K2, K3) are done too. Next is the domain (Q1). Domain, Resend and sign-in codes (Q1–Q4) come on
-Jan 3–4, before the deploy; the domain has to be bought by Jan 2. They are launch
-blockers: Supabase's built-in email only reaches members of the Supabase project.
-The phase → task table is in `docs/MVP_PLAN.md` §3.
+The mobile, tablet and desktop checks (K2, K3) are done too. So are the domain and
+email (Q1, Q2, Jan 2). **Next is Q3**, sign-in codes, then Q4, testing on real UofT
+inboxes, both on Jan 3–4 before the deploy. The phase → task table is in
+`docs/MVP_PLAN.md` §3.
+
+**Domain and email:** `studymeet.ca`, registered at Porkbun, with **DNS hosted by
+Vercel**. Change records in Vercel, never at Porkbun. Resend sends as
+`StudyMeet <no-reply@studymeet.ca>` through the cloud Supabase project's custom SMTP.
+The Resend key lives only in that dashboard, never in the repo. The email limit is
+50 an hour, and Resend's free plan caps everything at 100 a day. SPF, DKIM and
+DMARC pass, but the first test email landed in Outlook Junk because the domain is
+new, so treat the Q3 template wording and the Q4 inbox test as real work.
 
 Read `docs/TODO.md` and `docs/MVP_PLAN.md` before suggesting any work. The table below
 is a summary of them, not a second source of truth.

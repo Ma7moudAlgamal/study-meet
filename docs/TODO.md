@@ -17,12 +17,10 @@ form boilerplate, test scaffolding, config).
 Tasks are in the order they should be done. Each one ends with its phase; the
 phase → task table is in [MVP_PLAN.md §3](MVP_PLAN.md).
 
-**Progress (Jan 1):** A–K done. Phases 4, 5 and 6 are closed, and so is the
-Phase 8 work that ships. Next is Q1. Section dates up to Jan 2 are
-the original plan and work is about a day behind them; from Jan 3 on they
-match the new ship date. See [MVP_PLAN.md §3](MVP_PLAN.md).
-
-**Has a deadline outside the task order:** buy the domain (**Q1**) by Jan 2.
+**Progress (Jan 2):** A–K done, and so are Q1 and Q2: the domain is
+`studymeet.ca`, and Resend sends from it through the cloud Supabase project.
+Next is Q3. Section dates from Jan 3 on match the new ship date, and work is
+on schedule. See [MVP_PLAN.md §3](MVP_PLAN.md).
 
 ---
 
@@ -312,7 +310,7 @@ statuses or admin screen.
 
 ## Jan 2 — BUFFER DAY (no tasks)
 
-Last day to buy the domain (Q1).
+Used for Q1 and Q2, a day early.
 
 ---
 
@@ -326,7 +324,7 @@ Added Dec 30. Two reasons it can't wait until after launch:
   up, and the link only works in the browser that asked for it. A typed code has
   neither problem.
 
-- [ ] **Q1 — Choose the name and buy the domain (0.5 h) [ME]** · Phase 11
+- [x] **Q1 — Choose the name and buy the domain (0.5 h) [ME]** · Phase 11
       **By Jan 2**, ahead of the rest of this section. The name is still open.
       `studymeet.com` is taken. Unregistered on Dec 30: `studymeet.ca`,
       `coursegather.com`, `studyhang.com`, `studyandmeet.com`,
@@ -336,7 +334,12 @@ Added Dec 30. Two reasons it can't wait until after launch:
       Compare the renewal price, not just the first year. Skip paid extras and
       turn on auto-renew: if the domain lapses, sign-in emails stop.
       If the name changes, replace "StudyMeet" in `src/` (five files).
-- [ ] **Q2 — Resend + DNS + Supabase SMTP (1.5 h) [ME]** · Phase 11
+      > Done Jan 1: **`studymeet.ca`** at Porkbun, so the name stays StudyMeet and
+      > `src/` is unchanged. Auto-renew is on and it renews 2028-01-02. DNSSEC
+      > is off. **DNS is hosted by Vercel**: the nameservers are
+      > `ns1/ns2.vercel-dns.com`, live since Jan 2. Add or change records in
+      > Vercel → Domains → studymeet.ca → DNS Records, never at Porkbun.
+- [x] **Q2 — Resend + DNS + Supabase SMTP (1.5 h) [ME]** · Phase 11
       Add the domain in Resend, then add the SPF, DKIM and DMARC records it needs
       at the registrar, and wait for it to show as verified. Enter Resend's SMTP
       details in the cloud Supabase dashboard. The Resend key lives only there,
@@ -344,6 +347,23 @@ Added Dec 30. Two reasons it can't wait until after launch:
       Then raise Supabase's email limit (Authentication → Rate Limits). It starts
       at 30 an hour with custom SMTP, and one post in a course chat could pass
       that. Resend's free tier allows 100 emails a day, 3,000 a month.
+      > Done Jan 2. Resend domain is verified (region us-east-1, return path
+      > `send`, click and open tracking off, receiving off). Four records in
+      > Vercel DNS: TXT `resend._domainkey` (DKIM), CNAME `send` and `rsend`
+      > → `*.forge.rmta.net` (SPF and return path), TXT `_dmarc`
+      > `v=DMARC1; p=none;`. Resend's `MX @` record is left out on purpose: it is
+      > only for receiving. Supabase SMTP: `smtp.resend.com:465`, user `resend`,
+      > sender `StudyMeet <no-reply@studymeet.ca>`, with a Sending-only key
+      > limited to `studymeet.ca`.
+      > - **Email rate limit: 50 an hour.** It leaves room for a class signing in
+      >   together, and a runaway still needs two hours to use up the 100 a day.
+      >   Check this is saved in the dashboard.
+      > - **Test (invite email to a UofT inbox):** SPF, DKIM and DMARC all pass,
+      >   but Outlook put it in **Junk** with the highest spam score (SCL 9). The
+      >   cause is reputation, not setup: the domain is new, and Supabase's
+      >   default template is generic and links to another domain. See Q3 and Q4.
+      > - Delete the test invite user in cloud Authentication → Users, if not
+      >   done yet.
 - [ ] **Q3 — Sign in with a 6-digit code (3 h) [ME]** · Phase 3
       Style the page too: right now it's bare, and it's the first thing testers see.
       Replaces the magic link (PRD §3.1, AUTH-1 and AUTH-10). `signInWithOtp`
@@ -352,7 +372,8 @@ Added Dec 30. Two reasons it can't wait until after launch:
       - **Email templates:** use `{{ .Token }}` and remove
         `{{ .ConfirmationURL }}`. Don't send both: a scanner opening the link
         can use up the code. Put the code in the subject so it shows in the phone
-        notification.
+        notification. Write your own short wording: the default template went to
+        Junk in Q2, and no links at all is the best chance of reaching the inbox.
       - **Change two templates, "Magic link" and "Confirm sign up".** A
         first-time user can get the second one. Local has
         `enable_confirmations = false`, so local testing may never show it.
@@ -375,6 +396,8 @@ Added Dec 30. Two reasons it can't wait until after launch:
       design look right, that the code shows in the phone notification, and that
       a wrong and an expired code are both refused. New domains have no
       reputation yet, so some junk filtering is possible even with correct DNS.
+      The Q2 test already landed in Junk. If the code email still does, the
+      tester invite must say to check Junk and mark it "Not junk".
 
 ---
 
@@ -388,7 +411,9 @@ Added Dec 30. Two reasons it can't wait until after launch:
 - [ ] **L2 — Vercel production env + cloud auth URLs (1.5 h) [ME]** · Phase 11
       Set production env vars, confirm `npm run build` succeeds on Vercel.
       Include `NEXT_PUBLIC_FEEDBACK_URL`, the fallback feedback form (G3b).
-      Connect the domain from Q1 to the Vercel project.
+      Connect the domain from Q1 to the Vercel project. DNS is already on
+      Vercel, so it adds the website records itself; keep the four Resend
+      records.
       In the cloud Supabase dashboard (Authentication → URL Configuration), set
       the Site URL to that domain. Codes need no redirect URLs; if Q3 has not
       shipped, add `/auth/callback` for the production and preview addresses.
